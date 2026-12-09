@@ -1,0 +1,29 @@
+{
+  "name": "Plan Levy's Pizza 2027 a 2029",
+  "short_name": "Plan Levy's",
+  "description": "Plan de la familia Levy: estrategias, metas, hoja de ruta y cierre de cada mes.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#E6E9E8",
+  "theme_color": "#23282B",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
