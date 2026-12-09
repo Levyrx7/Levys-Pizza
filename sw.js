@@ -1,5 +1,5 @@
 /* Guarda la app en el teléfono para que abra sin internet (GitHub Pages u otro sitio con https). */
-const CACHE = 'levys-plan-1e78078b69';
+const CACHE = 'levys-plan-8db2b3cb1f';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
