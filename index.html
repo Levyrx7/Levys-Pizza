@@ -1288,7 +1288,7 @@ const CASOS = [
     toma: 'La tarjeta de Levy\'s arranca con 2 sellos de regalo.' },
 ];
 
-const CODIGO_NUBE = "/**\n * Nube del plan de Levy's Pizza Artesanal.\n * Guarda en esta hoja de Google los datos de la app, para que todos los teléfonos vean lo mismo.\n *\n * No hace falta cambiar nada. La primera vez que la app se conecta, este código guarda su clave\n * y desde ese momento solo responde a los teléfonos que tengan esa misma clave.\n * Si pierden la clave: arriba escojan la función \"borrarClave\", toquen Ejecutar y vuelvan a conectar.\n */\nvar HOJA_DATOS = 'Datos de la app';\nvar HOJA_MESES = 'Mes a mes';\nvar CAMPOS = [\n  ['ventas', 'Ventas'], ['pedidos', 'Pedidos'], ['nuevos', 'Pedidos de clientes nuevos'],\n  ['recuperados', 'Pedidos de clientes recuperados'], ['compras', 'Compras'], ['fijos', 'Gastos fijos'],\n  ['personal', 'Personal pagado'], ['deuda', 'Cuota de la deuda'], ['inversion', 'Inversión del plan'],\n  ['sueldo', 'Sueldo de Papá'], ['resenas', 'Reseñas en Google'], ['nota', 'Nota']\n];\n\nfunction doGet() {\n  return responder({ ok: true, app: 'levys-plan', mensaje: 'La nube del plan está funcionando.' });\n}\n\nfunction doPost(e) {\n  var pedido;\n  try {\n    pedido = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n  } catch (err) {\n    return responder({ ok: false, error: 'pedido-invalido' });\n  }\n  return responder(atender(pedido));\n}\n\nfunction atender(p) {\n  if (!p || p.app !== 'levys-plan' || !p.clave) return { ok: false, error: 'falta-clave' };\n  var candado = LockService.getScriptLock();\n  candado.waitLock(20000);\n  try {\n    var props = PropertiesService.getScriptProperties();\n    var guardada = props.getProperty('CLAVE');\n    if (!guardada) props.setProperty('CLAVE', String(p.clave));\n    else if (guardada !== String(p.clave)) return { ok: false, error: 'clave-incorrecta' };\n\n    var hoja = hojaDe(HOJA_DATOS, ['Dato', 'Valor', 'Cambiado (ms)', 'Dispositivo'], 'A:B');\n    var datos = leerDatos(hoja);\n    var cambios = 0;\n    (p.items || []).forEach(function (it) {\n      if (!it || typeof it.k !== 'string' || it.k.length > 80) return;\n      var t = Number(it.t) || 0;\n      var actual = datos[it.k];\n      if (!actual || t > actual.t) {\n        datos[it.k] = { v: JSON.stringify(it.v === undefined ? null : it.v), t: t, d: String(p.dispositivo || '').slice(0, 40) };\n        cambios++;\n      }\n    });\n    if (cambios) {\n      escribirDatos(hoja, datos);\n      escribirMeses(datos);\n    }\n    var items = Object.keys(datos).map(function (k) { return { k: k, v: JSON.parse(datos[k].v), t: datos[k].t }; });\n    return { ok: true, ahora: Date.now(), items: items };\n  } finally {\n    candado.releaseLock();\n  }\n}\n\nfunction hojaDe(nombre, encabezado, columnasTexto) {\n  var libro = SpreadsheetApp.getActiveSpreadsheet();\n  var hoja = libro.getSheetByName(nombre);\n  if (!hoja) {\n    hoja = libro.insertSheet(nombre);\n    hoja.getRange(1, 1, 1, encabezado.length).setValues([encabezado]).setFontWeight('bold');\n    hoja.setFrozenRows(1);\n    hoja.getRange(columnasTexto).setNumberFormat('@');\n  }\n  return hoja;\n}\n\nfunction leerDatos(hoja) {\n  var datos = {};\n  var n = hoja.getLastRow();\n  if (n < 2) return datos;\n  hoja.getRange(2, 1, n - 1, 4).getValues().forEach(function (f) {\n    if (f[0]) datos[String(f[0])] = { v: String(f[1]), t: Number(f[2]) || 0, d: String(f[3] || '') };\n  });\n  return datos;\n}\n\nfunction escribirDatos(hoja, datos) {\n  var filas = Object.keys(datos).sort().map(function (k) { return [k, datos[k].v, datos[k].t, datos[k].d]; });\n  var n = hoja.getLastRow();\n  if (n > 1) hoja.getRange(2, 1, n - 1, 4).clearContent();\n  if (filas.length) hoja.getRange(2, 1, filas.length, 4).setValues(filas);\n}\n\nfunction escribirMeses(datos) {\n  var encabezado = ['Mes'].concat(CAMPOS.map(function (c) { return c[1]; }));\n  var hoja = hojaDe(HOJA_MESES, encabezado, 'A:A');\n  var filas = [];\n  Object.keys(datos).filter(function (k) { return k.indexOf('real:') === 0; }).sort().forEach(function (k) {\n    var v = JSON.parse(datos[k].v);\n    if (!v) return;\n    filas.push([k.slice(5)].concat(CAMPOS.map(function (c) { return v[c[0]] === undefined ? '' : v[c[0]]; })));\n  });\n  var n = hoja.getLastRow();\n  if (n > 1) hoja.getRange(2, 1, n - 1, encabezado.length).clearContent();\n  if (filas.length) hoja.getRange(2, 1, filas.length, encabezado.length).setValues(filas);\n}\n\nfunction responder(obj) {\n  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);\n}\n\n/** Para empezar con una clave nueva: escoja esta función arriba y toque Ejecutar. */\nfunction borrarClave() {\n  PropertiesService.getScriptProperties().deleteProperty('CLAVE');\n}\n";
+const REGLAS_NUBE = "rules_version = '2';\n// Reglas de la nube del plan Levy's: solo entra quien tiene el código de la familia.\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /familias/{familia}/items/{item} {\n      function permitido() {\n        return request.auth != null && familia.size() >= 20;\n      }\n      function valido() {\n        let d = request.resource.data;\n        return d.keys().hasOnly(['k', 'v', 't', 'd']) && d.k == item && d.t is number\n          && item.matches('^(real|tarea|sup|inv):[A-Za-z0-9_-]{1,40}$');\n      }\n      allow read: if permitido();\n      allow create: if permitido() && valido();\n      // Gana el cambio más reciente: no se acepta uno más viejo que el guardado.\n      allow update: if permitido() && valido() && request.resource.data.t >= resource.data.t;\n    }\n  }\n}\n";
 /* Modelo del plan: escenario Meta, mes a mes de enero de 2027 a diciembre de 2029.
    Es la misma cuenta que el modelo de referencia en Python (modelo3.py). */
 
@@ -1816,8 +1816,9 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     } else {
       out.sello = sellosIniciales(out, out.actualizado ? Date.parse(out.actualizado) : Date.now());
     }
-    if (d.nube && typeof d.nube === 'object' && typeof d.nube.url === 'string' && typeof d.nube.clave === 'string') {
-      out.nube = { url: d.nube.url, clave: d.nube.clave, dispositivo: String(d.nube.dispositivo || idAleatorio(8)),
+    if (d.nube && typeof d.nube === 'object' && typeof d.nube.familia === 'string' && /^[A-Z0-9]{20,40}$/.test(d.nube.familia)) {
+      const cfg = configValida(d.nube.config);
+      if (cfg) out.nube = { config: cfg, familia: d.nube.familia, dispositivo: String(d.nube.dispositivo || idAleatorio(8)).slice(0, 12),
         ultima: Number(d.nube.ultima) || null };
     }
     return out;
@@ -2016,14 +2017,16 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     return entero(v);
   }
 
-  /* ---------- Nube: sincronizar con una hoja de Google ---------- */
-  let sincronizando = false, otraVez = false, esperaSync = null, repintarPendiente = false;
-  let estadoNubeTxt = '';
+  /* ---------- Nube: Firebase (Cloud Firestore), cambios al instante ---------- */
+  let estadoNubeTxt = '', repintarPendiente = false, esperaSubir = null, intento = 0;
+  const porSubir = new Set();
+  let fb = null;
+  const CLAVE_VALIDA = /^(real|tarea|sup|inv):[\w-]{1,40}$/;
 
   function marcar() {
     const t = Date.now();
-    for (const k of arguments) estado.sello[k] = t;
-    programarSync(1500);
+    for (const k of arguments) { estado.sello[k] = t; porSubir.add(k); }
+    programarSync(300);
   }
   function valorDe(k) {
     const [tipo, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
@@ -2063,45 +2066,176 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   }
   function programarSync(ms) {
     if (!estado.nube) return;
-    clearTimeout(esperaSync);
-    esperaSync = setTimeout(sincronizar, ms || 0);
+    clearTimeout(esperaSubir);
+    esperaSubir = setTimeout(subirPendientes, ms || 0);
   }
   function ponerEstadoNube(txt) { estadoNubeTxt = txt; pintarGuardado(); const el = document.getElementById('nube-estado'); if (el) el.textContent = txt; }
   function horaCorta(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  const SIN_INTERNET = 'Nube: sin internet; lo anotado se envía al volver la conexión';
 
-  async function sincronizar() {
+  /* La configuración que da Firebase para una app web (no es secreta, pero no va a GitHub). */
+  function configValida(c) {
+    if (!c || typeof c !== 'object') return null;
+    const s = v => (typeof v === 'string' ? v.trim() : '');
+    const out = { apiKey: s(c.apiKey), projectId: s(c.projectId), appId: s(c.appId) };
+    out.authDomain = s(c.authDomain) || (out.projectId ? out.projectId + '.firebaseapp.com' : '');
+    if (s(c.storageBucket)) out.storageBucket = s(c.storageBucket);
+    if (s(c.messagingSenderId)) out.messagingSenderId = s(c.messagingSenderId);
+    if (!/^[\w-]{20,80}$/.test(out.apiKey) || !/^[a-z0-9-]{4,40}$/.test(out.projectId) ||
+      !/^[\w:.-]{5,80}$/.test(out.appId) || !/^[\w.-]{3,120}$/.test(out.authDomain)) return null;
+    return out;
+  }
+  function leerConfigPegada(txt) {
+    const c = {};
+    const re = /["']?(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)["']?\s*:\s*["']([^"'\s]+)["']/g;
+    let m;
+    while ((m = re.exec(String(txt || '')))) c[m[1]] = m[2];
+    return configValida(c);
+  }
+  function datosConexion() {
     const n = estado.nube;
-    if (!n) return;
-    if (!navigator.onLine) { ponerEstadoNube('Nube: sin internet; se envía al volver la conexión'); return; }
-    if (sincronizando) { otraVez = true; return; }
-    sincronizando = true;
-    ponerEstadoNube('Nube: sincronizando…');
+    if (!n) return '';
+    const b = btoa(JSON.stringify({ c: n.config, f: n.familia })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return "Conexión a la nube del plan Levy's. Pegue todo este mensaje en Más, Nube:\nLEVYS-NUBE " + b;
+  }
+  function leerDatosConexion(txt) {
+    const m = String(txt || '').match(/LEVYS-NUBE\s+([A-Za-z0-9_-]{40,})/);
+    if (!m) return null;
     try {
-      const items = Object.keys(estado.sello).map(k => ({ k, v: valorDe(k), t: estado.sello[k] }));
-      const resp = await fetch(n.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ app: 'levys-plan', version: 1, clave: n.clave, dispositivo: n.dispositivo, items }) });
-      const datos = await resp.json();
-      if (!datos || !datos.ok) {
-        const err = datos && datos.error;
-        throw new Error(err === 'clave-incorrecta' ? 'La clave de este teléfono no es la de la nube. Use "Pegar los datos de conexión" con los datos del primer teléfono.' : 'La nube respondió con un error.');
-      }
-      let cambio = false;
-      for (const it of datos.items || []) {
-        if (typeof it.k !== 'string') continue;
-        const t = Number(it.t) || 0;
-        if (t > (estado.sello[it.k] || 0)) { aplicar(it.k, it.v); estado.sello[it.k] = t; cambio = true; }
-      }
-      n.ultima = Date.now();
-      guardarCalladito();
-      ponerEstadoNube('Nube: al día, ' + horaCorta(n.ultima));
-      if (cambio) repintarConCuidado();
-    } catch (e) {
-      const msj = e && e.message && e.message.indexOf('clave') >= 0 ? e.message : 'Nube: no se pudo conectar; se intenta de nuevo en un rato';
-      ponerEstadoNube(msj);
-    } finally {
-      sincronizando = false;
-      if (otraVez) { otraVez = false; programarSync(400); }
+      let b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      const o = JSON.parse(atob(b));
+      const config = configValida(o && o.c);
+      if (!config || typeof o.f !== 'string' || !/^[A-Z0-9]{20,40}$/.test(o.f)) return null;
+      return { config, familia: o.f };
+    } catch (e) { return null; }
+  }
+
+  /* El programa de Firebase va en firebase.js; solo se carga si la nube está conectada. */
+  function cargarSdk() {
+    if (window.LevysFirebase) return Promise.resolve(window.LevysFirebase);
+    if (cargarSdk.p) return cargarSdk.p;
+    cargarSdk.p = new Promise((ok, mal) => {
+      const sc = document.createElement('script');
+      sc.src = './firebase.js';
+      sc.onload = () => (window.LevysFirebase ? ok(window.LevysFirebase) : mal(new Error('sdk')));
+      sc.onerror = () => { cargarSdk.p = null; sc.remove(); mal(new Error('sdk')); };
+      document.head.appendChild(sc);
+    });
+    return cargarSdk.p;
+  }
+
+  async function iniciarNube() {
+    const n = estado.nube;
+    if (!n || fb) return;
+    const mio = { familia: n.familia, listo: false, quitar: null, error: '' };
+    fb = mio;
+    ponerEstadoNube('Nube: conectando…');
+    let api;
+    try { api = await cargarSdk(); } catch (e) {
+      if (fb === mio) { fb = null; ponerEstadoNube('Nube: falta el archivo firebase.js; abra la app una vez con internet'); }
+      return;
     }
+    if (fb !== mio) return;
+    try {
+      intento += 1;
+      const app = api.initializeApp(n.config, 'levys-' + intento);
+      mio.api = api; mio.app = app;
+      mio.auth = api.initializeAuth(app, { persistence: [api.indexedDBLocalPersistence, api.browserLocalPersistence, api.inMemoryPersistence] });
+      try {
+        mio.db = api.initializeFirestore(app, { localCache: api.persistentLocalCache({ tabManager: api.persistentMultipleTabManager() }) });
+      } catch (e) {
+        mio.db = api.initializeFirestore(app, { localCache: api.memoryLocalCache() });
+      }
+      api.onAuthStateChanged(mio.auth, usuario => {
+        if (fb !== mio) return;
+        if (!usuario) { entrar(); return; }
+        if (!mio.quitar) escuchar(mio);
+      }, errorNube);
+    } catch (e) { errorNube(e); }
+  }
+  function entrar() {
+    if (!fb || !fb.auth || fb.auth.currentUser) return;
+    if (!navigator.onLine) { ponerEstadoNube(SIN_INTERNET); return; }
+    const mio = fb;
+    mio.api.signInAnonymously(mio.auth).catch(e => { if (fb === mio) errorNube(e); });
+  }
+  function escuchar(mio) {
+    const { api, db } = mio;
+    mio.listo = true;
+    mio.quitar = api.onSnapshot(api.collection(db, 'familias', mio.familia, 'items'), { includeMetadataChanges: true }, snap => {
+      if (fb !== mio) return;
+      mio.error = '';
+      const remotos = {};
+      snap.forEach(d => { remotos[d.id] = d.data(); });
+      let cambio = false;
+      for (const [k, x] of Object.entries(remotos)) {
+        if (!CLAVE_VALIDA.test(k) || !x) continue;
+        const t = Number(x.t) || 0;
+        if (t > (estado.sello[k] || 0)) { aplicar(k, x.v === undefined ? null : x.v); estado.sello[k] = t; cambio = true; }
+      }
+      if (!snap.metadata.fromCache) {
+        // Lo que este teléfono tiene más nuevo que la nube se sube (por ejemplo, lo anotado sin internet).
+        for (const k of Object.keys(estado.sello)) {
+          const x = remotos[k];
+          if (!x || (Number(x.t) || 0) < estado.sello[k]) porSubir.add(k);
+        }
+      }
+      if (cambio) { guardarCalladito(); repintarConCuidado(); }
+      if (porSubir.size) programarSync(0);
+      if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) {
+        ponerEstadoNube(navigator.onLine ? (snap.metadata.hasPendingWrites ? 'Nube: enviando…' : 'Nube: conectando…') : SIN_INTERNET);
+      } else {
+        estado.nube.ultima = Date.now();
+        guardarCalladito();
+        ponerEstadoNube('Nube: al día, ' + horaCorta(estado.nube.ultima));
+      }
+    }, e => { if (fb === mio) { mio.quitar = null; errorNube(e); } });
+    if (porSubir.size) programarSync(0);
+  }
+  function subirPendientes() {
+    const mio = fb;
+    if (!mio || !mio.listo || !estado.nube) return;
+    for (const k of Array.from(porSubir)) {
+      porSubir.delete(k);
+      const t = estado.sello[k];
+      if (!t || !CLAVE_VALIDA.test(k)) continue;
+      const v = valorDe(k);
+      const datos = { k, v: v === undefined ? null : JSON.parse(JSON.stringify(v)), t, d: estado.nube.dispositivo };
+      // Las reglas de la nube rechazan un cambio más viejo que el que ya está; en ese caso queda el de la nube.
+      mio.api.setDoc(mio.api.doc(mio.db, 'familias', mio.familia, 'items', k), datos)
+        .catch(e => { if (fb === mio && !(e && e.code === 'permission-denied' && mio.quitar)) errorNube(e); });
+    }
+  }
+  function errorNube(e) {
+    const c = String((e && e.code) || '');
+    let m = 'Nube: no se pudo conectar; toque Reintentar o espere a tener internet';
+    if (!navigator.onLine) m = SIN_INTERNET;
+    else if (c.indexOf('network') >= 0 || c === 'unavailable') {
+      m = 'Nube: no se pudo llegar a Firebase; se intenta otra vez en un minuto';
+      clearTimeout(errorNube.t);
+      errorNube.t = setTimeout(() => { if (estado.nube && fb && fb.auth && !fb.auth.currentUser) entrar(); }, 60000);
+    }
+    else if (c === 'permission-denied') m = 'Nube: Firebase no dio permiso. Revise que pegó las reglas y tocó Publicar (paso 4).';
+    else if (c.indexOf('admin-restricted') >= 0 || c.indexOf('operation-not-allowed') >= 0) m = 'Nube: falta activar el acceso Anónimo en Authentication (paso 2).';
+    else if (c.indexOf('api-key') >= 0 || c.indexOf('invalid-app') >= 0 || c.indexOf('app-not-authorized') >= 0) m = 'Nube: la configuración pegada no sirve. Cópiela otra vez desde Firebase (paso 5).';
+    else if (c === 'not-found' || c === 'failed-precondition') m = 'Nube: falta crear la base de datos Firestore (paso 3).';
+    if (fb) fb.error = c || 'otro';
+    ponerEstadoNube(m);
+  }
+  function detenerNube() {
+    const viejo = fb;
+    fb = null;
+    clearTimeout(esperaSubir);
+    if (!viejo) return;
+    try { if (viejo.quitar) viejo.quitar(); } catch (e) { /* nada */ }
+    if (viejo.api && viejo.app) viejo.api.deleteApp(viejo.app).catch(() => {});
+  }
+  function reconectarNube() {
+    detenerNube();
+    if (!estado.nube) return;
+    for (const k of Object.keys(estado.sello)) porSubir.add(k);
+    iniciarNube();
   }
   function repintarConCuidado() {
     const dlg = document.getElementById('comanda');
@@ -2112,24 +2246,13 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     pintar(true);
     avisar('Datos nuevos de otro teléfono');
   }
-
-  function conectarNube(url, clave) {
-    estado.nube = { url: url.trim(), clave: clave || ('LV-' + idAleatorio(4) + '-' + idAleatorio(4) + '-' + idAleatorio(4)),
-      dispositivo: idAleatorio(8), ultima: null };
+  function conectarNube(config, familia) {
+    detenerNube();
+    estado.nube = { config, familia: familia || idAleatorio(24), dispositivo: idAleatorio(8), ultima: null };
+    porSubir.clear();
+    for (const k of Object.keys(estado.sello)) porSubir.add(k);
     guardar('Conectando con la nube…');
-    sincronizar();
-  }
-  function datosConexion() { return estado.nube ? 'LEVYS-NUBE\n' + estado.nube.url + '\n' + estado.nube.clave : ''; }
-  function leerDatosConexion(txt) {
-    const partes = String(txt || '').trim().split(/\s+/);
-    const i = partes.indexOf('LEVYS-NUBE');
-    if (i < 0 || partes.length < i + 3) return null;
-    const url = partes[i + 1], clave = partes[i + 2];
-    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) return null;
-    return { url, clave };
-  }
-  function urlValida(url) {
-    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\/?$/.test(url.trim()) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url.trim());
+    iniciarNube();
   }
   async function copiarTexto(txt) {
     try { await navigator.clipboard.writeText(txt); return true; } catch (e) {
@@ -3029,7 +3152,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       INDICADORES.map(i => '<tr><th scope="row">' + esc(i.label) + '</th><td>' + esc(i.dir === 'resultado' ? 'Llega a la meta; amarillo si es positivo' : i.dir === 'menos' ? 'Igual o por debajo de la meta' : 'Llega a la meta') + '</td><td>' + esc(i.rojo) + '</td></tr>').join('') +
       '</tbody></table></div>';
     h += '<h2>Dónde quedan los datos</h2><p>Los números se guardan en el navegador de cada teléfono o computadora; nunca quedan en GitHub.</p>' +
-      '<ul class="lista-simple"><li><strong>Con la nube conectada</strong> (en <a href="#nube">Nube</a>), también quedan en una hoja de Google del Drive de Daniel, y lo que se anota en un teléfono aparece en los demás. Si dos personas cambian el mismo dato, queda el cambio más reciente.</li>' +
+      '<ul class="lista-simple"><li><strong>Con la nube conectada</strong> (en <a href="#nube">Nube</a>), también quedan en Firebase (de Google), en la cuenta de la familia, y lo que se anota en un teléfono aparece al instante en los demás. Si dos personas cambian el mismo dato, queda el cambio más reciente.</li>' +
       '<li><strong>Sin la nube</strong>, cada teléfono tiene sus propios datos. Conviene que una sola persona lleve la app y descargue una copia cada mes en <a href="#respaldo">Respaldo</a>.</li></ul>' +
       '<p>Si se borran los datos del navegador, la nube o la copia de respaldo los recuperan.</p>';
     h += '<h2>Usarla sin internet</h2><ul class="lista-simple"><li><strong>En la computadora:</strong> abra el archivo <em>index.html</em> de la carpeta con Chrome, Edge o Safari. No necesita internet.</li>' +
@@ -3044,37 +3167,36 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   /* ---------- Nube ---------- */
   function vistaNube() {
     let h = '<h1>Nube</h1>';
-    h += '<p class="intro">Con la nube, lo que se anota en un teléfono aparece en los demás. Los datos quedan en una hoja de Google en su Drive, y ahí también se pueden ver como en Excel.</p>';
+    h += '<p class="intro">Con la nube, lo que se anota en un teléfono aparece al instante en los demás. Los datos quedan en Firebase, el servicio de Google para apps, en la cuenta de la familia. No usa ninguna hoja de cálculo.</p>';
     if (estado.nube) {
-      h += '<div class="ticket ticket--actual"><h3>Este teléfono está conectado</h3><p id="nube-estado">' + esc(estadoNubeTxt || 'Nube: conectada') + '</p>' +
-        '<p class="nota">Se sincroniza al abrir la app, al guardar un cambio y cada dos minutos mientras está abierta. Sin internet, lo anotado queda en el teléfono y se envía al volver la conexión.</p>' +
-        '<div class="botones"><button class="btn btn--tinta" data-accion="nube-sincronizar">Sincronizar ahora</button></div></div>';
+      h += '<div class="ticket ticket--actual"><h3>Este teléfono está conectado</h3><p id="nube-estado">' + esc(estadoNubeTxt || 'Nube: conectando…') + '</p>' +
+        '<p class="nota">Los cambios llegan solos mientras la app está abierta. Sin internet, lo anotado queda en el teléfono y se envía al volver la conexión. Si dos personas cambian el mismo dato, queda el cambio más reciente.</p>' +
+        '<div class="botones"><button class="btn btn--suave" data-accion="nube-reintentar">Reintentar la conexión</button></div></div>';
       h += '<h2>Conectar otro teléfono</h2><ol class="ayuda-pasos">' +
         '<li>Toque <strong>Copiar los datos de conexión</strong> y mándelos por WhatsApp al otro teléfono.</li>' +
         '<li>En el otro teléfono, abra la app y vaya a <strong>Más</strong>, luego <strong>Nube</strong>.</li>' +
-        '<li>Pegue los datos en el cuadro y toque <strong>Conectar este teléfono</strong>.</li></ol>' +
+        '<li>Pegue el mensaje en el primer cuadro y toque <strong>Conectar este teléfono</strong>.</li></ol>' +
         '<div class="botones"><button class="btn btn--suave" data-accion="nube-copiar">Copiar los datos de conexión</button></div>' +
         '<p class="aviso">Quien tenga esos datos puede ver y cambiar el plan. Compártalos solo con la familia.</p>';
-      h += '<h2>Desconectar este teléfono</h2><p>Deja de sincronizar. Lo anotado se queda en este teléfono y en la nube.</p>' +
+      h += '<h2>Desconectar este teléfono</h2><p>Deja de recibir y enviar cambios. Lo anotado se queda en este teléfono y en la nube.</p>' +
         '<div class="botones"><button class="btn btn--peligro" data-accion="nube-desconectar" data-confirmar="Toque otra vez para desconectar">Desconectar</button></div>';
       return h;
     }
-    h += '<h2>Si otro teléfono ya está conectado</h2><p>Pegue aquí los datos de conexión que le mandaron por WhatsApp:</p>' +
+    h += '<h2>Si otro teléfono ya está conectado</h2><p>Pegue aquí el mensaje que le mandaron por WhatsApp (empieza con "Conexión a la nube"):</p>' +
       '<div class="campo"><label for="nube-pegar">Datos de conexión</label><textarea class="entrada" id="nube-pegar" rows="3" placeholder="LEVYS-NUBE…"></textarea></div>' +
       '<div class="botones"><button class="btn btn--tinta" data-accion="nube-pegar">Conectar este teléfono</button></div>';
-    h += '<h2>Conectar por primera vez</h2><p>Se hace una sola vez, mejor en la computadora, con la cuenta de Google donde quieren guardar los datos.</p>' +
+    h += '<h2>Conectar por primera vez</h2><p>Se hace una sola vez, mejor en la computadora, con la cuenta de Google de la familia. Firebase no cobra en su plan gratuito (Spark) ni pide tarjeta, y este plan usa una parte muy pequeña de lo gratis.</p>' +
       '<ol class="ayuda-pasos">' +
-      '<li>Abra <strong>sheets.new</strong> en el navegador. Se crea una hoja nueva; póngale de nombre <em>Levy\'s plan datos</em>.</li>' +
-      '<li>En el menú de la hoja toque <strong>Extensiones</strong> (Extensions) y luego <strong>Apps Script</strong>.</li>' +
-      '<li>Borre lo que aparece, pegue el código del botón de abajo y toque el ícono de <strong>Guardar</strong>.</li>' +
-      '<li>Toque <strong>Implementar</strong> (Deploy) y luego <strong>Nueva implementación</strong> (New deployment). En el engranaje escoja <strong>Aplicación web</strong> (Web app). En <em>Ejecutar como</em> deje <strong>Yo</strong>; en <em>Quién tiene acceso</em> escoja <strong>Cualquier usuario</strong> (Anyone). Toque <strong>Implementar</strong>.</li>' +
-      '<li>Google pide permiso: toque <strong>Autorizar acceso</strong> y escoja su cuenta. Si dice que la app no está verificada, toque <strong>Configuración avanzada</strong> (Advanced), luego <strong>Ir a… (no seguro)</strong> y <strong>Permitir</strong>. Es su propio código y solo toca esta hoja.</li>' +
-      '<li>Copie la <strong>URL de la aplicación web</strong>, que termina en <em>/exec</em>, péguela abajo y toque <strong>Conectar</strong>.</li></ol>' +
-      '<div class="botones"><button class="btn btn--suave" data-accion="nube-copiar-codigo">Copiar el código</button></div>' +
-      '<details class="bloque"><summary>Ver el código</summary><div><pre class="codigo">' + esc(CODIGO_NUBE) + '</pre></div></details>' +
-      '<div class="campo" style="margin-top:16px"><label for="nube-url">URL de la aplicación web</label><input class="entrada" id="nube-url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>' +
+      '<li>Abra <strong>console.firebase.google.com</strong>. Toque <strong>Crear un proyecto</strong> (Create a project), póngale de nombre <em>levys-plan</em>, acepte las condiciones y siga. Puede desactivar Google Analytics; no hace falta. Toque <strong>Crear proyecto</strong>.</li>' +
+      '<li>En el menú de la izquierda abra <strong>Compilación</strong> (Build) y luego <strong>Authentication</strong>. Toque <strong>Comenzar</strong> (Get started). En <em>Método de acceso</em> (Sign-in method) escoja <strong>Anónimo</strong> (Anonymous), actívelo y toque <strong>Guardar</strong>.</li>' +
+      '<li>En el menú abra <strong>Firestore Database</strong> y toque <strong>Crear base de datos</strong> (Create database). Deje la ubicación que aparece, escoja <strong>modo de producción</strong> (production mode) y toque <strong>Crear</strong>.</li>' +
+      '<li>En Firestore, abra la pestaña <strong>Reglas</strong> (Rules). Borre lo que aparece, pegue las reglas del botón de abajo y toque <strong>Publicar</strong> (Publish).</li>' +
+      '<li>Toque el engranaje junto a <em>Descripción general del proyecto</em> y luego <strong>Configuración del proyecto</strong> (Project settings). Abajo, en <em>Tus apps</em>, toque el ícono web <strong>&lt;/&gt;</strong>, póngale de nombre <em>Plan Levy\'s</em> (sin Hosting) y toque <strong>Registrar app</strong>. Copie el bloque que tiene <em>apiKey</em>, <em>projectId</em> y <em>appId</em>, péguelo abajo y toque <strong>Conectar</strong>.</li></ol>' +
+      '<div class="botones"><button class="btn btn--suave" data-accion="nube-copiar-reglas">Copiar las reglas</button></div>' +
+      '<details class="bloque"><summary>Ver las reglas</summary><div><pre class="codigo">' + esc(REGLAS_NUBE) + '</pre></div></details>' +
+      '<div class="campo" style="margin-top:16px"><label for="nube-config">Configuración de Firebase</label><textarea class="entrada" id="nube-config" rows="6" autocomplete="off" spellcheck="false" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, projectId: &quot;…&quot;, appId: &quot;…&quot; };"></textarea></div>' +
       '<div class="botones"><button class="btn btn--tinta" data-accion="nube-conectar">Conectar</button></div>' +
-      '<p class="nota">Lo que ya está anotado en este teléfono se sube a la nube al conectar. Después, en Nube, aparece el botón para pasar la conexión a los otros teléfonos.</p>';
+      '<p class="nota">Lo que ya está anotado en este teléfono se sube a la nube al conectar. Después, aquí mismo aparece el botón para pasar la conexión a los otros teléfonos. Los datos de conexión no se guardan en GitHub ni en las copias de respaldo.</p>';
     return h;
   }
 
@@ -3307,24 +3429,25 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       return;
     }
     if (acc === 'nube-conectar') {
-      const url = (document.getElementById('nube-url') || {}).value || '';
-      if (!urlValida(url)) { avisar('Esa dirección no es la URL de la aplicación web: debe empezar con https://script.google.com y terminar en /exec'); return; }
-      conectarNube(url);
+      const cfg = leerConfigPegada((document.getElementById('nube-config') || {}).value);
+      if (!cfg) { avisar('No se reconoce la configuración. Copie de Firebase todo el bloque que tiene apiKey, projectId y appId.'); return; }
+      conectarNube(cfg);
       pintar();
       return;
     }
     if (acc === 'nube-pegar') {
       const d = leerDatosConexion((document.getElementById('nube-pegar') || {}).value);
-      if (!d) { avisar('No se reconocen los datos. Copie otra vez todo el mensaje que empieza con LEVYS-NUBE.'); return; }
-      conectarNube(d.url, d.clave);
+      if (!d) { avisar('No se reconocen los datos. Copie otra vez todo el mensaje que trae LEVYS-NUBE.'); return; }
+      conectarNube(d.config, d.familia);
       pintar();
       return;
     }
     if (acc === 'nube-copiar') { copiarTexto(datosConexion()).then(ok => avisar(ok ? 'Datos de conexión copiados' : 'No se pudo copiar; mantenga el dedo sobre el texto para copiarlo')); return; }
-    if (acc === 'nube-copiar-codigo') { copiarTexto(CODIGO_NUBE).then(ok => avisar(ok ? 'Código copiado' : 'No se pudo copiar; ábralo en "Ver el código"')); return; }
-    if (acc === 'nube-sincronizar') { sincronizar(); return; }
+    if (acc === 'nube-copiar-reglas') { copiarTexto(REGLAS_NUBE).then(ok => avisar(ok ? 'Reglas copiadas' : 'No se pudo copiar; ábralas en "Ver las reglas"')); return; }
+    if (acc === 'nube-reintentar') { reconectarNube(); return; }
     if (acc === 'nube-desconectar') {
       if (!confirmarDosVeces(el)) return;
+      detenerNube();
       estado.nube = null;
       estadoNubeTxt = '';
       guardar('Este teléfono se desconectó de la nube');
@@ -3357,6 +3480,8 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     if (acc === 'borrar-todo') {
       if (!confirmarDosVeces(el)) return;
       const conNube = !!estado.nube;
+      detenerNube();
+      porSubir.clear();
       estado = porDefecto();
       guardar(conNube ? 'Se borró este teléfono y se desconectó de la nube; la nube no cambió' : 'Todo borrado');
       pintar();
@@ -3424,16 +3549,25 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     clearTimeout(esperaTamano);
     esperaTamano = setTimeout(() => { if (rutaActual().v === 'inicio' && ctxActual) iniciarGrafico(ctxActual); }, 200);
   });
-  window.addEventListener('storage', ev => { if (ev.key === CLAVE_ALMACEN) { estado = cargar(); pintar(true); } });
+  window.addEventListener('storage', ev => {
+    if (ev.key !== CLAVE_ALMACEN) return;
+    estado = cargar();
+    if (!estado.nube || (fb && fb.familia !== estado.nube.familia)) detenerNube();
+    if (estado.nube && !fb) iniciarNube();
+    pintar(true);
+  });
 
   /* ---------- Arranque ---------- */
   pintarGuardado();
   pintar();
-  if (estado.nube) sincronizar();
-  setInterval(() => { if (document.visibilityState === 'visible') programarSync(0); }, 120000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') programarSync(300); });
-  window.addEventListener('online', () => programarSync(300));
-  window.addEventListener('offline', () => { if (estado.nube) ponerEstadoNube('Nube: sin internet; se envía al volver la conexión'); });
+  if (estado.nube) iniciarNube();
+  window.addEventListener('online', () => {
+    if (!estado.nube) return;
+    if (!fb || (fb.error && fb.error !== 'permission-denied')) reconectarNube();
+    else if (fb.auth && !fb.auth.currentUser) entrar();
+    else ponerEstadoNube('Nube: conectando…');
+  });
+  window.addEventListener('offline', () => { if (estado.nube) ponerEstadoNube(SIN_INTERNET); });
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
   }

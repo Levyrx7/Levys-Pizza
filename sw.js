@@ -1,6 +1,6 @@
 /* Guarda la app en el teléfono para que abra sin internet (GitHub Pages u otro sitio con https). */
-const CACHE = 'levys-plan-9337e4ca31';
-const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const CACHE = 'levys-plan-c51eceff93';
+const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './firebase.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));

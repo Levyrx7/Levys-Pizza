@@ -25,24 +25,26 @@ App del plan de reestructuración de Levy's Pizza Artesanal (San Rafael de Hered
 | `sw.js` | Guarda la app en el teléfono para que abra sin internet. |
 | `manifest.webmanifest` y `icons/` | Nombre e ícono cuando se instala en el teléfono. |
 | `.nojekyll` | Le dice a GitHub Pages que publique los archivos tal como están. |
-| `nube/Codigo.gs` | Código para la hoja de Google que sincroniza los teléfonos (ver abajo). |
+| `firebase.js` | El programa de Firebase (Google, licencia Apache 2.0), guardado aquí para que la app funcione sin internet. Solo se carga si la nube está conectada. |
+| `nube/firestore.rules` | Las reglas de seguridad que se pegan en Firebase (ver abajo). |
 | `LICENCIA-FUENTES.txt` | Licencia de las letras de la app (SIL Open Font License). |
 
 ## Conectar la nube (varios teléfonos)
 
-Con la nube, lo que se anota en un teléfono aparece en los demás, y los datos quedan en una hoja de Google del Drive. Se configura una sola vez, mejor en la computadora.
+Con la nube, lo que se anota en un teléfono aparece al instante en los demás. Los datos quedan en **Firebase** (Cloud Firestore, de Google), en la cuenta de la familia; no se usa ninguna hoja de cálculo. Firebase no cobra en su plan gratuito (Spark) y no pide tarjeta. Se configura una sola vez, mejor en la computadora.
 
-1. Abra `sheets.new` con la cuenta de Google donde quieren guardar los datos. Póngale de nombre *Levy's plan datos*.
-2. En la hoja, toque **Extensiones** y luego **Apps Script**. Borre lo que aparece, pegue el código de `nube/Codigo.gs` (también se copia desde la app, en **Más**, luego **Nube**) y guarde.
-3. Toque **Implementar**, luego **Nueva implementación**, escoja **Aplicación web**, deje *Ejecutar como: Yo*, escoja *Quién tiene acceso: Cualquier usuario* y toque **Implementar**. Autorice con su cuenta; si Google dice que la app no está verificada, toque **Configuración avanzada** y luego **Ir a… (no seguro)**: es su propio código y solo toca esa hoja.
-4. Copie la **URL de la aplicación web** (termina en `/exec`), péguela en la app, en **Nube**, y toque **Conectar**.
-5. Para los otros teléfonos: en la app conectada toque **Copiar los datos de conexión**, mándelos por WhatsApp y péguelos en **Nube** del otro teléfono.
+1. Abra `console.firebase.google.com`. Toque **Crear un proyecto**, nombre *levys-plan*. Google Analytics no hace falta.
+2. **Compilación → Authentication → Comenzar**. En **Método de acceso**, active **Anónimo** y guarde.
+3. **Firestore Database → Crear base de datos**, en **modo de producción**.
+4. En Firestore, pestaña **Reglas**: pegue el contenido de `nube/firestore.rules` (también se copia desde la app, en **Más**, luego **Nube**) y toque **Publicar**.
+5. **Configuración del proyecto → Tus apps →** ícono web `</>`, registre la app y copie el bloque `firebaseConfig`. Péguelo en la app, en **Nube**, y toque **Conectar**.
+6. Para los otros teléfonos: en la app conectada toque **Copiar los datos de conexión**, mándelos por WhatsApp y péguelos en **Nube** del otro teléfono.
 
-Quien tenga los datos de conexión puede ver y cambiar el plan: compártalos solo con la familia. Sin internet, lo anotado queda en el teléfono y se envía al volver la conexión. Si dos personas cambian el mismo dato, queda el cambio más reciente.
+La configuración y el código de la familia quedan solo en los teléfonos: no están en este repositorio ni en las copias de respaldo. Quien tenga los datos de conexión puede ver y cambiar el plan: compártalos solo con la familia. Sin internet, lo anotado queda en el teléfono y se envía al volver la conexión. Si dos personas cambian el mismo dato, queda el cambio más reciente (las reglas de Firebase no aceptan un cambio más viejo).
 
 ## Dónde quedan los datos
 
-- Lo que se anota cada mes se guarda en el navegador del teléfono o la computadora donde se usa la app y, con la nube conectada, en la hoja de Google. **Nunca se sube a GitHub.** Este repositorio es público: cualquiera con la dirección puede ver el plan y las cifras de partida, pero no los meses anotados.
+- Lo que se anota cada mes se guarda en el navegador del teléfono o la computadora donde se usa la app y, con la nube conectada, en Firebase. **Nunca se sube a GitHub.** Este repositorio es público: cualquiera con la dirección puede ver el plan y las cifras de partida, pero no los meses anotados.
 - Sin la nube, cada teléfono tiene sus propios datos. Conviene que una persona lleve la app "oficial".
 - Cada mes, en **Respaldo**, toque **Descargar la copia** y guárdela en WhatsApp, el correo o una memoria. Con esa copia se pasan los datos a otro teléfono (**Respaldo**, luego **Cargar una copia**).
 - **Descargar el Excel** arma un archivo `.xlsx` con la meta y lo real de cada mes, y otra hoja con los supuestos.
