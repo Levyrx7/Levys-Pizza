@@ -34,8 +34,8 @@ App del plan de reestructuración de Levy's Pizza Artesanal (San Rafael de Hered
 Con la nube, lo que se anota en un teléfono aparece al instante en los demás. Los datos quedan en **Firebase** (Cloud Firestore, de Google), en la cuenta de la familia; no se usa ninguna hoja de cálculo. Firebase no cobra en su plan gratuito (Spark) y no pide tarjeta. Se configura una sola vez, mejor en la computadora.
 
 1. Abra `console.firebase.google.com`. Toque **Crear un proyecto**, nombre *levys-plan*. Google Analytics no hace falta.
-2. **Compilación → Authentication → Comenzar**. En **Método de acceso**, active **Anónimo** y guarde.
-3. **Firestore Database → Crear base de datos**, en **modo de producción**.
+2. **Seguridad → Authentication → Comenzar** (en algunas cuentas está en **Compilación**). En **Método de acceso**, active **Anónimo** y guarde.
+3. **Bases de datos y almacenamiento → Firestore → Crear base de datos**: edición **Standard**, ID *(default)*, **modo de producción**.
 4. En Firestore, pestaña **Reglas**: pegue el contenido de `nube/firestore.rules` (también se copia desde la app, en **Más**, luego **Nube**) y toque **Publicar**.
 5. **Configuración del proyecto → Tus apps →** ícono web `</>`, registre la app y copie el bloque `firebaseConfig`. Péguelo en la app, en **Nube**, y toque **Conectar**.
 6. Para los otros teléfonos: en la app conectada toque **Copiar los datos de conexión**, mándelos por WhatsApp y péguelos en **Nube** del otro teléfono.
