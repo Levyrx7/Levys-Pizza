@@ -1,0 +1,20 @@
+rules_version = '2';
+// Reglas de la nube del plan Levy's: solo entra quien tiene el código de la familia.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /familias/{familia}/items/{item} {
+      function permitido() {
+        return request.auth != null && familia.size() >= 20;
+      }
+      function valido() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['k', 'v', 't', 'd']) && d.k == item && d.t is number
+          && item.matches('^(real|tarea|sup|inv):[A-Za-z0-9_-]{1,40}$');
+      }
+      allow read: if permitido();
+      allow create: if permitido() && valido();
+      // Gana el cambio más reciente: no se acepta uno más viejo que el guardado.
+      allow update: if permitido() && valido() && request.resource.data.t >= resource.data.t;
+    }
+  }
+}
