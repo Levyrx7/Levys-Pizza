@@ -518,6 +518,27 @@ h2[tabindex="-1"]:focus { outline: none; }
   .comanda-cabeza h2 { margin: 0; }
 }
 
+pre.codigo { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.45; background: #F6F7F7; border: 1px solid var(--linea-suave); border-radius: 4px; padding: 12px; max-height: 420px; overflow: auto; }
+
+.grafico .pron-l { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: round; opacity: 0.8; }
+.leyenda-graf i.clave-pron { width: 22px; height: 0; border-top: 2px dashed var(--tinta); background: none; }
+.ritmo { background: var(--tinta-claro); border-radius: var(--radio); padding: 10px 14px; max-width: none; }
+.metas .dif { display: block; font-size: 13px; font-weight: 700; }
+.metas .dif--atras { color: var(--rojo-texto); }
+.metas .dif--bien { color: var(--verde-texto); }
+.avance-fila { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin-top: 6px; }
+.avance-fila .num { font-size: 14px; color: var(--carbon-2); font-weight: 700; white-space: nowrap; }
+.avance-lista .meta-txt { margin: 0; }
+.chip { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--tinta-claro); color: var(--tinta); white-space: nowrap; }
+.chip--hecha { background: #E3F4E5; color: var(--verde-texto); }
+.como-va { margin-top: 8px; }
+.como-va p { margin: 0 0 6px; font-size: 15px; }
+@media (min-width: 760px) {
+  .metas--3 > li { grid-template-columns: 1fr 560px; }
+  .metas--3 dl { grid-template-columns: 160px 200px 1fr; }
+  .avance-lista > li { grid-template-columns: 1fr 380px; }
+}
+
 .saltar { position: absolute; left: -9999px; }
 .saltar:focus { left: 10px; top: 10px; z-index: 60; background: #fff; color: var(--carbon); padding: 10px 14px; border-radius: 6px; }
 </style>
@@ -539,6 +560,7 @@ h2[tabindex="-1"]:focus { outline: none; }
     <li class="solo-escritorio"><a href="#equilibrio" data-ruta="equilibrio">Equilibrio</a></li>
     <li class="solo-escritorio"><a href="#supuestos" data-ruta="supuestos">Supuestos</a></li>
     <li class="solo-escritorio"><a href="#ayuda" data-ruta="ayuda">Cómo usar</a></li>
+    <li class="solo-escritorio"><a href="#nube" data-ruta="nube">Nube</a></li>
     <li class="solo-escritorio"><a href="#respaldo" data-ruta="respaldo">Respaldo</a></li>
     <li class="solo-movil"><button type="button" id="btn-mas" data-accion="mas" aria-expanded="false" aria-controls="hoja-mas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más</button></li>
   </ul>
@@ -547,6 +569,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   <a href="#equilibrio" data-ruta="equilibrio">Punto de equilibrio</a>
   <a href="#supuestos" data-ruta="supuestos">Supuestos</a>
   <a href="#ayuda" data-ruta="ayuda">Cómo usar la app</a>
+  <a href="#nube" data-ruta="nube">Nube: varios teléfonos</a>
   <a href="#respaldo" data-ruta="respaldo">Respaldo</a>
 </div>
 <main id="principal" tabindex="-1"></main>
@@ -1265,6 +1288,7 @@ const CASOS = [
     toma: 'La tarjeta de Levy\'s arranca con 2 sellos de regalo.' },
 ];
 
+const CODIGO_NUBE = "/**\n * Nube del plan de Levy's Pizza Artesanal.\n * Guarda en esta hoja de Google los datos de la app, para que todos los teléfonos vean lo mismo.\n *\n * No hace falta cambiar nada. La primera vez que la app se conecta, este código guarda su clave\n * y desde ese momento solo responde a los teléfonos que tengan esa misma clave.\n * Si pierden la clave: arriba escojan la función \"borrarClave\", toquen Ejecutar y vuelvan a conectar.\n */\nvar HOJA_DATOS = 'Datos de la app';\nvar HOJA_MESES = 'Mes a mes';\nvar CAMPOS = [\n  ['ventas', 'Ventas'], ['pedidos', 'Pedidos'], ['nuevos', 'Pedidos de clientes nuevos'],\n  ['recuperados', 'Pedidos de clientes recuperados'], ['compras', 'Compras'], ['fijos', 'Gastos fijos'],\n  ['personal', 'Personal pagado'], ['deuda', 'Cuota de la deuda'], ['inversion', 'Inversión del plan'],\n  ['sueldo', 'Sueldo de Papá'], ['resenas', 'Reseñas en Google'], ['nota', 'Nota']\n];\n\nfunction doGet() {\n  return responder({ ok: true, app: 'levys-plan', mensaje: 'La nube del plan está funcionando.' });\n}\n\nfunction doPost(e) {\n  var pedido;\n  try {\n    pedido = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n  } catch (err) {\n    return responder({ ok: false, error: 'pedido-invalido' });\n  }\n  return responder(atender(pedido));\n}\n\nfunction atender(p) {\n  if (!p || p.app !== 'levys-plan' || !p.clave) return { ok: false, error: 'falta-clave' };\n  var candado = LockService.getScriptLock();\n  candado.waitLock(20000);\n  try {\n    var props = PropertiesService.getScriptProperties();\n    var guardada = props.getProperty('CLAVE');\n    if (!guardada) props.setProperty('CLAVE', String(p.clave));\n    else if (guardada !== String(p.clave)) return { ok: false, error: 'clave-incorrecta' };\n\n    var hoja = hojaDe(HOJA_DATOS, ['Dato', 'Valor', 'Cambiado (ms)', 'Dispositivo'], 'A:B');\n    var datos = leerDatos(hoja);\n    var cambios = 0;\n    (p.items || []).forEach(function (it) {\n      if (!it || typeof it.k !== 'string' || it.k.length > 80) return;\n      var t = Number(it.t) || 0;\n      var actual = datos[it.k];\n      if (!actual || t > actual.t) {\n        datos[it.k] = { v: JSON.stringify(it.v === undefined ? null : it.v), t: t, d: String(p.dispositivo || '').slice(0, 40) };\n        cambios++;\n      }\n    });\n    if (cambios) {\n      escribirDatos(hoja, datos);\n      escribirMeses(datos);\n    }\n    var items = Object.keys(datos).map(function (k) { return { k: k, v: JSON.parse(datos[k].v), t: datos[k].t }; });\n    return { ok: true, ahora: Date.now(), items: items };\n  } finally {\n    candado.releaseLock();\n  }\n}\n\nfunction hojaDe(nombre, encabezado, columnasTexto) {\n  var libro = SpreadsheetApp.getActiveSpreadsheet();\n  var hoja = libro.getSheetByName(nombre);\n  if (!hoja) {\n    hoja = libro.insertSheet(nombre);\n    hoja.getRange(1, 1, 1, encabezado.length).setValues([encabezado]).setFontWeight('bold');\n    hoja.setFrozenRows(1);\n    hoja.getRange(columnasTexto).setNumberFormat('@');\n  }\n  return hoja;\n}\n\nfunction leerDatos(hoja) {\n  var datos = {};\n  var n = hoja.getLastRow();\n  if (n < 2) return datos;\n  hoja.getRange(2, 1, n - 1, 4).getValues().forEach(function (f) {\n    if (f[0]) datos[String(f[0])] = { v: String(f[1]), t: Number(f[2]) || 0, d: String(f[3] || '') };\n  });\n  return datos;\n}\n\nfunction escribirDatos(hoja, datos) {\n  var filas = Object.keys(datos).sort().map(function (k) { return [k, datos[k].v, datos[k].t, datos[k].d]; });\n  var n = hoja.getLastRow();\n  if (n > 1) hoja.getRange(2, 1, n - 1, 4).clearContent();\n  if (filas.length) hoja.getRange(2, 1, filas.length, 4).setValues(filas);\n}\n\nfunction escribirMeses(datos) {\n  var encabezado = ['Mes'].concat(CAMPOS.map(function (c) { return c[1]; }));\n  var hoja = hojaDe(HOJA_MESES, encabezado, 'A:A');\n  var filas = [];\n  Object.keys(datos).filter(function (k) { return k.indexOf('real:') === 0; }).sort().forEach(function (k) {\n    var v = JSON.parse(datos[k].v);\n    if (!v) return;\n    filas.push([k.slice(5)].concat(CAMPOS.map(function (c) { return v[c[0]] === undefined ? '' : v[c[0]]; })));\n  });\n  var n = hoja.getLastRow();\n  if (n > 1) hoja.getRange(2, 1, n - 1, encabezado.length).clearContent();\n  if (filas.length) hoja.getRange(2, 1, filas.length, encabezado.length).setValues(filas);\n}\n\nfunction responder(obj) {\n  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);\n}\n\n/** Para empezar con una clave nueva: escoja esta función arriba y toque Ejecutar. */\nfunction borrarClave() {\n  PropertiesService.getScriptProperties().deleteProperty('CLAVE');\n}\n";
 /* Modelo del plan: escenario Meta, mes a mes de enero de 2027 a diciembre de 2029.
    Es la misma cuenta que el modelo de referencia en Python (modelo3.py). */
 
@@ -1312,6 +1336,21 @@ function sueldoPapa(s, y, m) {
   return y === 2028 ? s.papa2028 : s.papa2029;
 }
 
+function fijosSinGasolina(s, y) {
+  const impuestos = s.impuestosEstado === 'aparte' ? s.impuestos : 0;
+  return (s.contador + impuestos + s.luz + s.otros) * Math.pow(1 + s.aumentoFijos, y - 2027);
+}
+function gasolinaPara(s, y, pedidos) {
+  return s.gasolina * (s.gasolinaVariable && s.pedidosHoy > 0 ? pedidos / s.pedidosHoy : 1) * Math.pow(1 + s.aumentoFijos, y - 2027);
+}
+function personalPara(s, y, normal, pedidos) {
+  const empleados = (normal >= s.umbral1 ? 1 : 0) + (normal >= s.umbral2 ? 1 : 0);
+  const fs = Math.pow(1 + s.aumentoSal, y - 2027);
+  const costoEmpleado = s.salarioBase * fs * (1 + s.cargas);
+  const extra = Math.max(0, pedidos - (s.capFamilia + empleados * s.capEmp));
+  return { empleados, personal: empleados * costoEmpleado + extra * s.ayuda * fs };
+}
+
 function calcularModelo(s, inversiones) {
   const filas = [];
   const ventasHoy = s.pedidosHoy * s.ticketHoy;
@@ -1352,15 +1391,9 @@ function calcularModelo(s, inversiones) {
         pct = compraMeta(s, y);
       }
       const compras = ventas * pct;
-      const f = Math.pow(1 + s.aumentoFijos, k0);
-      const gasolina = s.gasolina * (s.gasolinaVariable && s.pedidosHoy > 0 ? pedidos / s.pedidosHoy : 1) * f;
-      const impuestos = s.impuestosEstado === 'aparte' ? s.impuestos : 0;
-      const fijos = (s.contador + impuestos + s.luz + s.otros) * f + gasolina;
-      const empleados = (normal >= s.umbral1 ? 1 : 0) + (normal >= s.umbral2 ? 1 : 0);
-      const fs = Math.pow(1 + s.aumentoSal, k0);
-      const costoEmpleado = s.salarioBase * fs * (1 + s.cargas);
-      const extra = Math.max(0, pedidos - (s.capFamilia + empleados * s.capEmp));
-      const personal = empleados * costoEmpleado + extra * s.ayuda * fs;
+      const gasolina = gasolinaPara(s, y, pedidos);
+      const fijos = fijosSinGasolina(s, y) + gasolina;
+      const { empleados, personal } = personalPara(s, y, normal, pedidos);
       const resultado = ventas - compras - fijos - personal - deuda;
       const k = clave(y, m);
       const inversion = inversionDelMes(inversiones, k);
@@ -1427,6 +1460,49 @@ function calcularEquilibrio(filas, s) {
   }
   const porPedidoHoy = s.ticketHoy * (1 - (s.pedidosHoy * s.ticketHoy > 0 ? s.comprasHoy / (s.pedidosHoy * s.ticketHoy) : 0)) - gpp;
   return { ticket: tk, margen, local, filas: filasEq, porPedidoHoy, porPedidoNuevo: tk * margen, costoEmp };
+}
+
+/* Pronóstico con lo real: el ritmo de ventas de los últimos 3 meses anotados (real entre meta)
+   y la diferencia en compras se aplican a los meses que faltan. Los meses anotados cuentan tal cual. */
+function calcularPronostico(s, filas, reales) {
+  const conDatos = filas.filter(f => reales[f.k] && reales[f.k].ventas !== null && f.ventas > 0);
+  if (!conDatos.length) return null;
+  const ultimos = conDatos.slice(-3);
+  const ritmo = clamp(ultimos.reduce((a, f) => a + reales[f.k].ventas / f.ventas, 0) / ultimos.length, 0.3, 1.3);
+  const conCompras = ultimos.filter(f => reales[f.k].comprasPct !== null);
+  // Si las compras van por encima de la meta, esa diferencia se arrastra; si van mejor, se usa la meta del plan.
+  const brecha = conCompras.length ? Math.max(0, conCompras.reduce((a, f) => a + (reales[f.k].comprasPct - f.comprasPct), 0) / conCompras.length) : 0;
+  const comprasReal = conCompras.length ? conCompras.reduce((a, f) => a + reales[f.k].comprasPct, 0) / conCompras.length : null;
+  const ultimoK = conDatos[conDatos.length - 1].k;
+  const serie = filas.map(f => {
+    const r = reales[f.k];
+    if (r && r.ventas !== null && f.k <= ultimoK) {
+      return { k: f.k, y: f.y, m: f.m, temp: f.temp, real: true, ventas: r.ventas, normal: r.ventas / f.temp,
+        resultado: r.resultado, libre: r.libre, pedidos: r.pedidos, empleados: 0 };
+    }
+    const ventas = f.ventas * ritmo, normal = f.normal * ritmo, pedidos = f.pedidos * ritmo;
+    const comprasPct = Math.max(0, f.comprasPct + brecha);
+    const compras = ventas * comprasPct;
+    const fijos = fijosSinGasolina(s, f.y) + gasolinaPara(s, f.y, pedidos);
+    const { empleados, personal } = personalPara(s, f.y, normal, pedidos);
+    const resultado = ventas - compras - fijos - personal - f.deuda;
+    const libre = resultado - f.invNegocio - f.sueldo;
+    return { k: f.k, y: f.y, m: f.m, temp: f.temp, real: false, ventas, normal, pedidos, comprasPct, compras, fijos, personal, empleados, resultado, libre };
+  });
+  const primero = cond => { for (const x of serie) if (cond(x)) return x.k; return null; };
+  const hitos = {
+    cubre: primero(x => x.resultado !== null && x.resultado !== undefined && x.resultado >= 0),
+    dos: primero(x => x.normal >= 2e6),
+    dosYMedio: primero(x => x.normal >= 2.5e6),
+    tres: primero(x => x.temp === 1 && x.normal >= 3e6 && x.libre !== null && x.libre !== undefined && x.libre >= 500000),
+    cuatro: primero(x => x.normal >= 4e6),
+  };
+  return { ritmo, brecha, comprasReal, meses: ultimos.map(f => f.k), ultimoK, serie, hitos };
+}
+
+function mesesEntre(a, b) {
+  const pa = partesClave(a), pb = partesClave(b);
+  return (pb.y - pa.y) * 12 + (pb.m - pa.m);
 }
 
 /* Meta de reseñas acumuladas en cada mes (interpolación entre puntos fijos) */
@@ -1516,7 +1592,7 @@ function entero(n) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { calcularModelo, calcularHitos, calcularEquilibrio, metaResenas, derivarReal, semaforo, semaforoMes,
+  module.exports = { calcularModelo, calcularHitos, calcularEquilibrio, calcularPronostico, mesesEntre, metaResenas, derivarReal, semaforo, semaforoMes,
     inversionDelMes, dinero, millones, pct, entero, clave, nombreMes, MESES };
 }
 
@@ -1696,7 +1772,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   function clonar(o) { return JSON.parse(JSON.stringify(o)); }
   function porDefecto() {
     return { version: VERSION_DATOS, supuestos: clonar(SUPUESTOS_BASE), inversiones: clonar(INVERSIONES_BASE),
-      reales: {}, tareas: {}, ui: { anio: 2027, soloPendientes: false }, actualizado: null };
+      reales: {}, tareas: {}, ui: { anio: 2027, soloPendientes: false }, actualizado: null, sello: {}, nube: null };
   }
   function normalizar(d) {
     const out = porDefecto();
@@ -1735,7 +1811,35 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       out.ui.soloPendientes = Boolean(d.ui.soloPendientes);
     }
     out.actualizado = typeof d.actualizado === 'string' ? d.actualizado : null;
+    if (d.sello && typeof d.sello === 'object') {
+      for (const [k, t] of Object.entries(d.sello)) if (/^(real|tarea|sup|inv):[\w-]{1,40}$/.test(k) && isFinite(Number(t))) out.sello[k] = Number(t);
+    } else {
+      out.sello = sellosIniciales(out, out.actualizado ? Date.parse(out.actualizado) : Date.now());
+    }
+    if (d.nube && typeof d.nube === 'object' && typeof d.nube.url === 'string' && typeof d.nube.clave === 'string') {
+      out.nube = { url: d.nube.url, clave: d.nube.clave, dispositivo: String(d.nube.dispositivo || idAleatorio(8)),
+        ultima: Number(d.nube.ultima) || null };
+    }
     return out;
+  }
+
+  /* Sellos: fecha del último cambio de cada dato, para saber cuál gana al sincronizar. */
+  function sellosIniciales(e, t) {
+    const sello = {};
+    for (const k of Object.keys(e.reales)) sello['real:' + k] = t;
+    for (const k of Object.keys(e.tareas)) sello['tarea:' + k] = t;
+    for (const k of Object.keys(SUPUESTOS_BASE)) if (e.supuestos[k] !== SUPUESTOS_BASE[k]) sello['sup:' + k] = t;
+    const base = {};
+    for (const it of INVERSIONES_BASE) base[it.id] = JSON.stringify(it);
+    for (const it of e.inversiones) if (base[it.id] !== JSON.stringify(it)) sello['inv:' + it.id] = t;
+    for (const it of INVERSIONES_BASE) if (!e.inversiones.find(x => x.id === it.id)) sello['inv:' + it.id] = t;
+    return sello;
+  }
+  function idAleatorio(n) {
+    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(n);
+    (window.crypto || window.msCrypto).getRandomValues(bytes);
+    return Array.from(bytes, b => letras[b % letras.length]).join('');
   }
   function cargar() {
     try {
@@ -1814,6 +1918,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     const el = document.getElementById('guardado');
     if (!el) return;
     if (!almacenOk) { el.textContent = 'Sin guardar en este navegador: use Respaldo'; return; }
+    if (estado.nube && estadoNubeTxt) { el.textContent = estadoNubeTxt; return; }
     if (!estado.actualizado) { el.textContent = 'Los datos se guardan en este teléfono'; return; }
     const d = new Date(estado.actualizado);
     el.textContent = 'Guardado el ' + d.getDate() + ' de ' + MESES[d.getMonth()] + ', ' +
@@ -1831,6 +1936,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     const reales = {};
     for (const k of Object.keys(estado.reales)) reales[k] = derivarReal(s, k, estado.reales[k]);
     const ctx = { s, filas, porClave, hitos, eq, reales };
+    ctx.pron = calcularPronostico(s, filas, reales);
     ctx.tokens = armarTokens(ctx);
     return ctx;
   }
@@ -1910,6 +2016,132 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     return entero(v);
   }
 
+  /* ---------- Nube: sincronizar con una hoja de Google ---------- */
+  let sincronizando = false, otraVez = false, esperaSync = null, repintarPendiente = false;
+  let estadoNubeTxt = '';
+
+  function marcar() {
+    const t = Date.now();
+    for (const k of arguments) estado.sello[k] = t;
+    programarSync(1500);
+  }
+  function valorDe(k) {
+    const [tipo, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+    if (tipo === 'real') return estado.reales[id] ? clonar(estado.reales[id]) : null;
+    if (tipo === 'tarea') return !!estado.tareas[id];
+    if (tipo === 'sup') return id in estado.supuestos ? estado.supuestos[id] : null;
+    if (tipo === 'inv') { const it = estado.inversiones.find(i => i.id === id); return it ? clonar(it) : null; }
+    return null;
+  }
+  function aplicar(k, v) {
+    const tipo = k.slice(0, k.indexOf(':')), id = k.slice(k.indexOf(':') + 1);
+    if (tipo === 'real' && /^\d{4}-\d{2}$/.test(id)) {
+      if (v && typeof v === 'object') {
+        const limpio = {};
+        for (const c of CAMPOS_REALES) { const n = num(v[c.k]); if (n !== null) limpio[c.k] = n; }
+        if (typeof v.nota === 'string' && v.nota.trim()) limpio.nota = v.nota.slice(0, 1000);
+        if (Object.keys(limpio).length) estado.reales[id] = limpio; else delete estado.reales[id];
+      } else delete estado.reales[id];
+    } else if (tipo === 'tarea') {
+      if (v === true) estado.tareas[id] = true; else delete estado.tareas[id];
+    } else if (tipo === 'sup' && id in SUPUESTOS_BASE) {
+      const base = SUPUESTOS_BASE[id];
+      if (typeof base === 'number' && isFinite(Number(v)) && v !== null) estado.supuestos[id] = Number(v);
+      else if (typeof base === 'boolean') estado.supuestos[id] = Boolean(v);
+      else if (typeof base === 'string' && typeof v === 'string') estado.supuestos[id] = v;
+    } else if (tipo === 'inv') {
+      const i = estado.inversiones.findIndex(x => x.id === id);
+      if (v && typeof v === 'object' && /^\d{4}-\d{2}$/.test(v.desde || '')) {
+        const it = { id, accion: String(v.accion || ''), concepto: String(v.concepto || 'Inversión').slice(0, 200), desde: v.desde,
+          hasta: /^\d{4}-\d{2}$/.test(v.hasta || '') ? v.hasta : undefined, monto: Math.max(0, Number(v.monto) || 0) };
+        if (i >= 0) estado.inversiones[i] = it; else estado.inversiones.push(it);
+      } else if (i >= 0) estado.inversiones.splice(i, 1);
+    }
+  }
+  function guardarCalladito() {
+    try { window.localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(estado)); almacenOk = true; } catch (e) { almacenOk = false; }
+  }
+  function programarSync(ms) {
+    if (!estado.nube) return;
+    clearTimeout(esperaSync);
+    esperaSync = setTimeout(sincronizar, ms || 0);
+  }
+  function ponerEstadoNube(txt) { estadoNubeTxt = txt; pintarGuardado(); const el = document.getElementById('nube-estado'); if (el) el.textContent = txt; }
+  function horaCorta(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+  async function sincronizar() {
+    const n = estado.nube;
+    if (!n) return;
+    if (!navigator.onLine) { ponerEstadoNube('Nube: sin internet; se envía al volver la conexión'); return; }
+    if (sincronizando) { otraVez = true; return; }
+    sincronizando = true;
+    ponerEstadoNube('Nube: sincronizando…');
+    try {
+      const items = Object.keys(estado.sello).map(k => ({ k, v: valorDe(k), t: estado.sello[k] }));
+      const resp = await fetch(n.url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ app: 'levys-plan', version: 1, clave: n.clave, dispositivo: n.dispositivo, items }) });
+      const datos = await resp.json();
+      if (!datos || !datos.ok) {
+        const err = datos && datos.error;
+        throw new Error(err === 'clave-incorrecta' ? 'La clave de este teléfono no es la de la nube. Use "Pegar los datos de conexión" con los datos del primer teléfono.' : 'La nube respondió con un error.');
+      }
+      let cambio = false;
+      for (const it of datos.items || []) {
+        if (typeof it.k !== 'string') continue;
+        const t = Number(it.t) || 0;
+        if (t > (estado.sello[it.k] || 0)) { aplicar(it.k, it.v); estado.sello[it.k] = t; cambio = true; }
+      }
+      n.ultima = Date.now();
+      guardarCalladito();
+      ponerEstadoNube('Nube: al día, ' + horaCorta(n.ultima));
+      if (cambio) repintarConCuidado();
+    } catch (e) {
+      const msj = e && e.message && e.message.indexOf('clave') >= 0 ? e.message : 'Nube: no se pudo conectar; se intenta de nuevo en un rato';
+      ponerEstadoNube(msj);
+    } finally {
+      sincronizando = false;
+      if (otraVez) { otraVez = false; programarSync(400); }
+    }
+  }
+  function repintarConCuidado() {
+    const dlg = document.getElementById('comanda');
+    const editando = (dlg && dlg.open) || (document.activeElement && document.activeElement.closest &&
+      document.activeElement.closest('#principal') && document.activeElement.matches('input:not([type=checkbox]), select, textarea'));
+    if (editando) { repintarPendiente = true; return; }
+    repintarPendiente = false;
+    pintar(true);
+    avisar('Datos nuevos de otro teléfono');
+  }
+
+  function conectarNube(url, clave) {
+    estado.nube = { url: url.trim(), clave: clave || ('LV-' + idAleatorio(4) + '-' + idAleatorio(4) + '-' + idAleatorio(4)),
+      dispositivo: idAleatorio(8), ultima: null };
+    guardar('Conectando con la nube…');
+    sincronizar();
+  }
+  function datosConexion() { return estado.nube ? 'LEVYS-NUBE\n' + estado.nube.url + '\n' + estado.nube.clave : ''; }
+  function leerDatosConexion(txt) {
+    const partes = String(txt || '').trim().split(/\s+/);
+    const i = partes.indexOf('LEVYS-NUBE');
+    if (i < 0 || partes.length < i + 3) return null;
+    const url = partes[i + 1], clave = partes[i + 2];
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) return null;
+    return { url, clave };
+  }
+  function urlValida(url) {
+    return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\/?$/.test(url.trim()) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url.trim());
+  }
+  async function copiarTexto(txt) {
+    try { await navigator.clipboard.writeText(txt); return true; } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+      return ok;
+    }
+  }
+
   /* ---------- Vistas ---------- */
   function vistaInicio(ctx) {
     const s = ctx.s;
@@ -1953,6 +2185,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     h += '<h2>Esta semana</h2>' + estaSemana(ctx);
     h += '<h2>La tira del plan</h2><p class="nota">Cada cuadro es un mes. Tóquelo para ver o anotar ese mes.</p>' + tira(ctx);
     h += '<h2>Las metas</h2>' + tablaMetas(ctx);
+    h += '<h2>Avance del plan</h2><p class="nota">Tareas hechas de la hoja de ruta en cada estrategia.</p>' + avanceEstrategias();
     h += '<h2>Ventas: meta y real</h2>' + grafico(ctx);
     h += '<h2>Datos por confirmar</h2>' + pendientes(ctx);
     return h;
@@ -2040,23 +2273,79 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   }
 
   function tablaMetas(ctx) {
-    const s = ctx.s, H = ctx.hitos;
+    const s = ctx.s, H = ctx.hitos, P = ctx.pron ? ctx.pron.hitos : null;
     const reales = mesesConDatos(ctx).map(k => ({ k, r: ctx.reales[k], m: partesClave(k).m }));
     const logrado = cond => { const x = reales.find(o => o.r.ventas !== null && cond(o)); return x ? x.k : null; };
     const metas = [
-      ['El negocio cubre sus gastos', H.cubre, logrado(o => o.r.resultado !== null && o.r.resultado >= 0)],
-      ['₡2 millones en un mes normal (la meta de 12 meses es de ₡2 a ₡2.5 millones)', H.dos, logrado(o => ventasNormales(ctx, o.k, o.r) >= 2e6)],
-      ['₡2.5 millones en un mes normal', H.dosYMedio, logrado(o => ventasNormales(ctx, o.k, o.r) >= 2.5e6)],
-      ['₡3 millones con sueldo de Papá y ₡500,000 libres', H.tres, logrado(o => temporada(s, o.m) === 1 && o.r.ventas >= 3e6 && o.r.libre !== null && o.r.libre >= 500000)],
-      ['₡4 millones en un mes normal', H.cuatro, logrado(o => ventasNormales(ctx, o.k, o.r) >= 4e6)],
+      ['El negocio cubre sus gastos', 'cubre', logrado(o => o.r.resultado !== null && o.r.resultado >= 0)],
+      ['₡2 millones en un mes normal (la meta de 12 meses es de ₡2 a ₡2.5 millones)', 'dos', logrado(o => ventasNormales(ctx, o.k, o.r) >= 2e6)],
+      ['₡2.5 millones en un mes normal', 'dosYMedio', logrado(o => ventasNormales(ctx, o.k, o.r) >= 2.5e6)],
+      ['₡3 millones con sueldo de Papá y ₡500,000 libres', 'tres', logrado(o => temporada(s, o.m) === 1 && o.r.ventas >= 3e6 && o.r.libre !== null && o.r.libre >= 500000)],
+      ['₡4 millones en un mes normal', 'cuatro', logrado(o => ventasNormales(ctx, o.k, o.r) >= 4e6)],
     ];
-    let h = '<ul class="metas">';
-    for (const [txt, plan, real] of metas) {
-      h += '<li><p class="meta-txt">' + esc(txt) + '</p><dl><div><dt>Según el plan</dt><dd>' + esc(capital(mesTxt(plan))) + '</dd></div><div><dt>Lo real</dt><dd>' +
+    let h = '';
+    if (ctx.pron) {
+      const pr = ctx.pron;
+      const meses = pr.meses.map(k => nombreMesCorto(k)).join(', ');
+      h += '<p class="ritmo">Con lo anotado (' + esc(meses) + '), las ventas van al <strong>' + pct(pr.ritmo) + '</strong> de la meta' +
+        (pr.comprasReal !== null ? ' y las compras se llevan <strong>' + Math.round(pr.comprasReal * 100) + ' de cada 100 colones</strong>' : '') +
+        '. Con ese ritmo se calcula cuándo llegaría cada meta.</p>';
+    } else {
+      h += '<p class="ritmo">Cuando anoten el primer mes, aquí aparece cuándo llegaría cada meta con lo que llevan.</p>';
+    }
+    h += '<ul class="metas metas--3">';
+    for (const [txt, clave, real] of metas) {
+      const plan = H[clave];
+      let pron = '<span class="sin-anotar">Falta anotar</span>';
+      if (P) {
+        const pk = P[clave];
+        let dif = '';
+        if (pk && plan) {
+          const d = mesesEntre(plan, pk);
+          dif = d === 0 ? 'a tiempo' : d > 0 ? (d === 1 ? '1 mes después' : d + ' meses después') : (d === -1 ? '1 mes antes' : (-d) + ' meses antes');
+        } else if (!pk && plan) dif = 'más tarde que el plan';
+        const clase = !pk ? 'atras' : (plan && mesesEntre(plan, pk) > 0 ? 'atras' : 'bien');
+        pron = esc(capital(mesTxt(pk))) + (dif ? '<span class="dif dif--' + clase + '">' + esc(dif) + '</span>' : '');
+      }
+      h += '<li><p class="meta-txt">' + esc(txt) + '</p><dl><div><dt>Según el plan</dt><dd>' + esc(capital(mesTxt(plan))) + '</dd></div>' +
+        '<div><dt>Con lo que llevan</dt><dd>' + pron + '</dd></div><div><dt>Lo real</dt><dd>' +
         (real ? pill('verde', 'Lograda en ' + nombreMes(real)) : '<span class="sin-anotar">Todavía no</span>') + '</dd></div></dl></li>';
     }
-    h += '</ul><p class="nota">Un mes normal es uno sin la temporada de noviembre a enero, que vende más. Para comparar, las ventas de esos meses se pasan a mes normal.</p>';
+    h += '</ul><p class="nota">Un mes normal es uno sin la temporada de noviembre a enero, que vende más. Para comparar, las ventas de esos meses se pasan a mes normal. "Con lo que llevan" usa el ritmo de los últimos 3 meses anotados; si las compras van por encima de la meta, esa diferencia también se toma en cuenta.</p>';
     return h;
+  }
+
+  /* Avance por estrategia según las tareas hechas */
+  const ESTRATEGIA_DE_MARCA = { M2: 2, M3: 2, M4: 2, M8: 2, M1: 3, M5: 3, M6: 3, M7: 3, M9: 3, M10: 3 };
+  function estrategiaDeAccion(id) {
+    if (!id) return null;
+    if (id[0] === 'F') return 1;
+    if (id[0] === 'O') return 4;
+    if (id[0] === 'R') return 5;
+    return ESTRATEGIA_DE_MARCA[id] || null;
+  }
+  function tareasDeEstrategia(n) { return todasLasTareas().filter(t => estrategiaDeAccion(t.acc) === n); }
+  function tareasDeAccion(id) { return todasLasTareas().filter(t => t.acc === id); }
+  function barra(hechas, total, etiqueta) {
+    const p = total ? Math.round(100 * hechas / total) : 0;
+    return '<div class="barra" role="img" aria-label="' + esc(etiqueta || (hechas + ' de ' + total + ' tareas hechas')) + '"><i style="width:' + p + '%"></i></div>';
+  }
+  function avanceEstrategias() {
+    let h = '<ul class="metas avance-lista">';
+    for (const e of ESTRATEGIAS) {
+      const ts = tareasDeEstrategia(e.n);
+      const hechas = ts.filter(t => estado.tareas[t.id]).length;
+      h += '<li><p class="meta-txt">' + esc(e.titulo) + '</p><div class="avance-fila"><span class="num">' + hechas + ' de ' + ts.length + ' tareas</span>' + barra(hechas, ts.length) + '</div></li>';
+    }
+    return h + '</ul>';
+  }
+  function chipAccion(id) {
+    const ts = tareasDeAccion(id);
+    if (!ts.length) return '';
+    const hechas = ts.filter(t => estado.tareas[t.id]).length;
+    if (!hechas) return '';
+    if (hechas === ts.length) return '<span class="chip chip--hecha">Hecha</span>';
+    return '<span class="chip">En marcha: ' + hechas + ' de ' + ts.length + '</span>';
   }
 
   function pendientes(ctx) {
@@ -2083,7 +2372,8 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   let G = { W: 720, H: 300, ml: 60, mr: 18, mt: 14, mb: 36 };
   let ocultarGrafico = null;
   function grafico() {
-    return '<p class="leyenda-graf"><span><i style="background:var(--kraft)"></i>Meta</span><span><i style="background:var(--tinta)"></i>Real</span></p>' +
+    return '<p class="leyenda-graf"><span><i style="background:var(--kraft)"></i>Meta</span><span><i style="background:var(--tinta)"></i>Real</span>' +
+      '<span><i class="clave-pron"></i>Con lo que llevan</span></p>' +
       '<div class="ticket"><div class="grafico" id="grafico"></div></div>' +
       '<p class="nota">Noviembre, diciembre y enero suben por la temporada. Los montos de cada mes están en <a href="#meses">Mes a mes</a>.</p>';
   }
@@ -2092,7 +2382,8 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     const xs = i => G.ml + (G.W - G.ml - G.mr) * i / (n - 1);
     const meta = ctx.filas.map(f => f.ventas);
     const real = ctx.filas.map(f => { const r = ctx.reales[f.k]; return r && r.ventas !== null ? r.ventas : null; });
-    const max = Math.max(...meta, ...real.filter(v => v !== null), 1);
+    const pron = ctx.pron ? ctx.pron.serie.map(x => x.ventas) : [];
+    const max = Math.max(...meta, ...real.filter(v => v !== null), ...pron, 1);
     const paso = max > 7e6 ? 2e6 : 1e6;
     const tope = Math.ceil(max / paso) * paso;
     const ys = v => G.mt + (G.H - G.mt - G.mb) * (1 - v / tope);
@@ -2115,6 +2406,12 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       abierto = true;
     });
     if (seg) svg += '<path class="real-l" d="' + seg.trim() + '"/>';
+    if (ctx.pron) {
+      const i0 = ctx.filas.findIndex(f => f.k === ctx.pron.ultimoK);
+      if (i0 >= 0 && i0 < n - 1) {
+        svg += '<path class="pron-l" d="' + ctx.pron.serie.slice(i0).map((x, j) => (j ? 'L' : 'M') + xs(i0 + j).toFixed(1) + ' ' + ys(x.ventas).toFixed(1)).join(' ') + '"/>';
+      }
+    }
     let ultimo = -1;
     real.forEach((v, i) => {
       if (v === null) return;
@@ -2175,7 +2472,9 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
         globo.appendChild(d);
       };
       fila('var(--kraft)', dinero(f.ventas), 'meta');
+      const px = ctx.pron ? ctx.pron.serie[actual] : null;
       if (r && r.ventas !== null) fila('var(--tinta)', dinero(r.ventas), 'real, ' + pct(r.ventas / f.ventas) + ' de la meta');
+      else if (px && !px.real && f.k > ctx.pron.ultimoK) fila('var(--tinta)', dinero(px.ventas), 'con lo que llevan');
       else fila('transparent', 'Sin anotar', '');
       const caja = svg.getBoundingClientRect();
       const escala = caja.width / G.W;
@@ -2232,8 +2531,9 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       .map(([id, t]) => '<button type="button" data-accion="ir-seccion" data-id="' + id + '">' + t + '</button>').join('') + '</nav>';
     h += '<h2 id="sec-estrategias" tabindex="-1">Estrategias</h2><div class="estrategias">';
     for (const e of ESTRATEGIAS) {
+      const ts = tareasDeEstrategia(e.n), hechasE = ts.filter(t => estado.tareas[t.id]).length;
       h += '<article class="ticket estrategia"><h3>' + esc(e.titulo) + '</h3><p class="lema">' + esc(e.lema) + '</p><p>' + texto(e.texto, ctx) +
-        '</p><p class="meta-e">Meta: ' + texto(e.meta, ctx) + '</p></article>';
+        '</p><p class="meta-e">Meta: ' + texto(e.meta, ctx) + '</p><div class="avance-fila"><span class="num">' + hechasE + ' de ' + ts.length + ' tareas hechas</span>' + barra(hechasE, ts.length) + '</div></article>';
     }
     h += '</div>';
 
@@ -2259,9 +2559,18 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
         'Salón abierto desde enero de 2029.',
       ]],
     ];
-    for (const [t, items] of etapas) {
-      h += '<li><h3>' + esc(t) + '</h3><ul>' + items.map(i => '<li>' + texto(i, ctx) + '</li>').join('') + '</ul></li>';
-    }
+    const ultimoReal = ultimoMesReal(ctx);
+    const objetivos = [ctx.porClave['2027-06'].normal, ctx.porClave['2027-12'].normal, 4e6];
+    etapas.forEach(([t, items], i) => {
+      let comoVa = '';
+      if (ultimoReal && ctx.porClave[ultimoReal]) {
+        const normal = ventasNormales(ctx, ultimoReal, ctx.reales[ultimoReal]);
+        const p = normal / objetivos[i];
+        comoVa = '<div class="como-va"><p>Cómo va: <strong>' + millones(normal) + '</strong> en ' + esc(nombreMes(ultimoReal)) + ', pasado a mes normal: ' +
+          pct(p) + ' de la meta de ventas de esta etapa.</p>' + barra(Math.min(1, p) * 100, 100, 'Avance: ' + pct(p)) + '</div>';
+      }
+      h += '<li><h3>' + esc(t) + '</h3><ul>' + items.map(x => '<li>' + texto(x, ctx) + '</li>').join('') + '</ul>' + comoVa + '</li>';
+    });
     h += '</ol>';
 
     h += '<h2 id="sec-acciones" tabindex="-1">Plan operativo</h2><p>Cada acción dice qué se hace, por qué, quién, cuántas horas, cuánto cuesta, cuándo, cómo se mide y cuál es la meta. Toque una acción para abrirla.</p>';
@@ -2269,7 +2578,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       h += '<section class="area"><h3>' + esc(area.titulo) + '</h3>';
       for (const a of ACCIONES.filter(x => x.area === clave)) {
         h += '<details class="accion" id="acc-' + a.id + '"><summary><span class="acc-id">' + a.id + '</span><span class="acc-t">' + esc(a.titulo) +
-          '</span><span class="acc-q">' + esc(a.quien) + '</span></summary><dl class="ficha">' +
+          '</span><span class="acc-q">' + esc(a.quien) + chipAccion(a.id) + '</span></summary><dl class="ficha">' +
           '<dt>Qué se hace</dt><dd>' + texto(a.que, ctx) + '</dd>' +
           '<dt>Por qué</dt><dd>' + texto(a.porque, ctx) + '</dd>' +
           '<dt>Quién</dt><dd>' + texto(a.quien, ctx) + '</dd>' +
@@ -2546,6 +2855,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   function guardarComanda() {
     const { k, datos } = leerComanda();
     if (Object.keys(datos).length) estado.reales[k] = datos; else delete estado.reales[k];
+    marcar('real:' + k);
     guardar(capital(nombreMes(k)) + ' guardado');
     cerrarComanda();
     pintar();
@@ -2553,6 +2863,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   function cerrarComanda() {
     const dlg = document.getElementById('comanda');
     if (dlg.open && typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
+    if (repintarPendiente) { repintarPendiente = false; pintar(true); }
   }
 
   /* ---------- Punto de equilibrio ---------- */
@@ -2677,6 +2988,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       el.value = valorEntradaSup({ tipo, dec: Number(el.dataset.dec) || 0 }, v);
     }
     estado.supuestos[k] = v;
+    marcar('sup:' + k);
     guardar('Supuesto guardado');
     ctxActual = calcular();
     const res = document.getElementById('resumen-sup');
@@ -2692,6 +3004,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     else if (campo === 'desde') it.desde = el.value;
     else it.concepto = el.value.slice(0, 200);
     if (it.hasta && it.hasta < it.desde) it.hasta = it.desde;
+    marcar('inv:' + it.id);
     guardar('Inversión guardada');
     ctxActual = calcular();
     const res = document.getElementById('resumen-sup');
@@ -2715,13 +3028,53 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       '<p>Cada indicador tiene su propio semáforo y su "qué hacer si sale en rojo":</p><div class="tabla-envoltura"><table><thead><tr><th>Indicador</th><th>Verde</th><th>Qué hacer si sale en rojo</th></tr></thead><tbody>' +
       INDICADORES.map(i => '<tr><th scope="row">' + esc(i.label) + '</th><td>' + esc(i.dir === 'resultado' ? 'Llega a la meta; amarillo si es positivo' : i.dir === 'menos' ? 'Igual o por debajo de la meta' : 'Llega a la meta') + '</td><td>' + esc(i.rojo) + '</td></tr>').join('') +
       '</tbody></table></div>';
-    h += '<h2>Dónde quedan los datos</h2><p>Los números se guardan en el navegador de este teléfono o computadora; no viajan por internet ni quedan en GitHub. Por eso conviene que una sola persona, Daniel, lleve la app "oficial" y descargue una copia de respaldo cada mes. Con esa copia se pueden pasar los datos a otro teléfono en <a href="#respaldo">Respaldo</a>.</p>' +
-      '<p>Si se borran los datos del navegador, se borran también los de la app. La copia de respaldo los recupera.</p>';
+    h += '<h2>Dónde quedan los datos</h2><p>Los números se guardan en el navegador de cada teléfono o computadora; nunca quedan en GitHub.</p>' +
+      '<ul class="lista-simple"><li><strong>Con la nube conectada</strong> (en <a href="#nube">Nube</a>), también quedan en una hoja de Google del Drive de Daniel, y lo que se anota en un teléfono aparece en los demás. Si dos personas cambian el mismo dato, queda el cambio más reciente.</li>' +
+      '<li><strong>Sin la nube</strong>, cada teléfono tiene sus propios datos. Conviene que una sola persona lleve la app y descargue una copia cada mes en <a href="#respaldo">Respaldo</a>.</li></ul>' +
+      '<p>Si se borran los datos del navegador, la nube o la copia de respaldo los recuperan.</p>';
     h += '<h2>Usarla sin internet</h2><ul class="lista-simple"><li><strong>En la computadora:</strong> abra el archivo <em>index.html</em> de la carpeta con Chrome, Edge o Safari. No necesita internet.</li>' +
       '<li><strong>En el teléfono:</strong> ábrala una vez desde la dirección de GitHub Pages con internet y use "Agregar a pantalla de inicio". Desde ahí abre sin internet.</li></ul>';
+    h += '<h2>Las metas cambian con lo real</h2><p>En Inicio, cada meta muestra tres fechas: la del plan, la que da el ritmo de los últimos 3 meses anotados ("con lo que llevan") y el mes en que de verdad se logró. Si las ventas van por debajo de la meta, la fecha se corre; si van por encima, se adelanta. Las tareas marcadas en la hoja de ruta llenan el avance de cada estrategia y de cada acción del plan.</p>';
     h += '<h2>Cuándo corregir los supuestos</h2><ul class="lista-simple"><li>28 de diciembre: punto de partida y temporada, con SimplyGest y las dos primeras semanas.</li>' +
       '<li>11 de enero: compras, costos, gas, capacidad y clientes recuperados, con las 4 semanas de registros.</li>' +
       '<li>Cada enero: con los 12 meses anotados del año anterior.</li></ul>';
+    return h;
+  }
+
+  /* ---------- Nube ---------- */
+  function vistaNube() {
+    let h = '<h1>Nube</h1>';
+    h += '<p class="intro">Con la nube, lo que se anota en un teléfono aparece en los demás. Los datos quedan en una hoja de Google en su Drive, y ahí también se pueden ver como en Excel.</p>';
+    if (estado.nube) {
+      h += '<div class="ticket ticket--actual"><h3>Este teléfono está conectado</h3><p id="nube-estado">' + esc(estadoNubeTxt || 'Nube: conectada') + '</p>' +
+        '<p class="nota">Se sincroniza al abrir la app, al guardar un cambio y cada dos minutos mientras está abierta. Sin internet, lo anotado queda en el teléfono y se envía al volver la conexión.</p>' +
+        '<div class="botones"><button class="btn btn--tinta" data-accion="nube-sincronizar">Sincronizar ahora</button></div></div>';
+      h += '<h2>Conectar otro teléfono</h2><ol class="ayuda-pasos">' +
+        '<li>Toque <strong>Copiar los datos de conexión</strong> y mándelos por WhatsApp al otro teléfono.</li>' +
+        '<li>En el otro teléfono, abra la app y vaya a <strong>Más</strong>, luego <strong>Nube</strong>.</li>' +
+        '<li>Pegue los datos en el cuadro y toque <strong>Conectar este teléfono</strong>.</li></ol>' +
+        '<div class="botones"><button class="btn btn--suave" data-accion="nube-copiar">Copiar los datos de conexión</button></div>' +
+        '<p class="aviso">Quien tenga esos datos puede ver y cambiar el plan. Compártalos solo con la familia.</p>';
+      h += '<h2>Desconectar este teléfono</h2><p>Deja de sincronizar. Lo anotado se queda en este teléfono y en la nube.</p>' +
+        '<div class="botones"><button class="btn btn--peligro" data-accion="nube-desconectar" data-confirmar="Toque otra vez para desconectar">Desconectar</button></div>';
+      return h;
+    }
+    h += '<h2>Si otro teléfono ya está conectado</h2><p>Pegue aquí los datos de conexión que le mandaron por WhatsApp:</p>' +
+      '<div class="campo"><label for="nube-pegar">Datos de conexión</label><textarea class="entrada" id="nube-pegar" rows="3" placeholder="LEVYS-NUBE…"></textarea></div>' +
+      '<div class="botones"><button class="btn btn--tinta" data-accion="nube-pegar">Conectar este teléfono</button></div>';
+    h += '<h2>Conectar por primera vez</h2><p>Se hace una sola vez, mejor en la computadora, con la cuenta de Google donde quieren guardar los datos.</p>' +
+      '<ol class="ayuda-pasos">' +
+      '<li>Abra <strong>sheets.new</strong> en el navegador. Se crea una hoja nueva; póngale de nombre <em>Levy\'s plan datos</em>.</li>' +
+      '<li>En el menú de la hoja toque <strong>Extensiones</strong> (Extensions) y luego <strong>Apps Script</strong>.</li>' +
+      '<li>Borre lo que aparece, pegue el código del botón de abajo y toque el ícono de <strong>Guardar</strong>.</li>' +
+      '<li>Toque <strong>Implementar</strong> (Deploy) y luego <strong>Nueva implementación</strong> (New deployment). En el engranaje escoja <strong>Aplicación web</strong> (Web app). En <em>Ejecutar como</em> deje <strong>Yo</strong>; en <em>Quién tiene acceso</em> escoja <strong>Cualquier usuario</strong> (Anyone). Toque <strong>Implementar</strong>.</li>' +
+      '<li>Google pide permiso: toque <strong>Autorizar acceso</strong> y escoja su cuenta. Si dice que la app no está verificada, toque <strong>Configuración avanzada</strong> (Advanced), luego <strong>Ir a… (no seguro)</strong> y <strong>Permitir</strong>. Es su propio código y solo toca esta hoja.</li>' +
+      '<li>Copie la <strong>URL de la aplicación web</strong>, que termina en <em>/exec</em>, péguela abajo y toque <strong>Conectar</strong>.</li></ol>' +
+      '<div class="botones"><button class="btn btn--suave" data-accion="nube-copiar-codigo">Copiar el código</button></div>' +
+      '<details class="bloque"><summary>Ver el código</summary><div><pre class="codigo">' + esc(CODIGO_NUBE) + '</pre></div></details>' +
+      '<div class="campo" style="margin-top:16px"><label for="nube-url">URL de la aplicación web</label><input class="entrada" id="nube-url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>' +
+      '<div class="botones"><button class="btn btn--tinta" data-accion="nube-conectar">Conectar</button></div>' +
+      '<p class="nota">Lo que ya está anotado en este teléfono se sube a la nube al conectar. Después, en Nube, aparece el botón para pasar la conexión a los otros teléfonos.</p>';
     return h;
   }
 
@@ -2737,7 +3090,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     h += '<div class="ticket"><h3>Cargar una copia</h3><p>Reemplaza lo que hay en este navegador con una copia descargada antes.</p><div class="botones"><label class="btn btn--suave" for="archivo-copia">Escoger el archivo</label>' +
       '<input type="file" id="archivo-copia" accept=".json,application/json" class="oculto-visual"></div><div id="vista-previa-copia"></div></div>';
     h += '<div class="ticket"><h3>Descargar en Excel</h3><p>Una hoja con la meta y lo real de cada mes, y otra con los supuestos, para verlas en Excel.</p><div class="botones"><button class="btn btn--suave" data-accion="descargar-xlsx">Descargar el Excel</button></div></div>';
-    h += '<div class="ticket"><h3>Empezar de cero</h3><p>Borra los meses anotados, las tareas y los supuestos de este navegador. Descargue una copia antes.</p><div class="botones"><button class="btn btn--peligro" data-accion="borrar-todo" data-confirmar="Toque otra vez para borrar todo">Borrar todo</button></div></div>';
+    h += '<div class="ticket"><h3>Empezar de cero</h3><p>Borra los meses anotados, las tareas y los supuestos de este navegador. Descargue una copia antes. Si el teléfono está conectado a la nube, solo se borra este teléfono y se desconecta; la nube no cambia.</p><div class="botones"><button class="btn btn--peligro" data-accion="borrar-todo" data-confirmar="Toque otra vez para borrar todo">Borrar todo</button></div></div>';
     h += '</div>';
     return h;
   }
@@ -2825,6 +3178,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     equilibrio: { t: 'Punto de equilibrio', f: vistaEquilibrio },
     supuestos: { t: 'Supuestos', f: vistaSupuestos },
     ayuda: { t: 'Cómo usar', f: vistaAyuda },
+    nube: { t: 'Nube', f: vistaNube },
     respaldo: { t: 'Respaldo', f: vistaRespaldo },
   };
   function rutaActual() {
@@ -2847,7 +3201,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       if (a.dataset.ruta === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     const mas = document.getElementById('btn-mas');
-    if (mas) mas.setAttribute('aria-current', ['equilibrio', 'supuestos', 'ayuda', 'respaldo'].includes(v) ? 'page' : 'false');
+    if (mas) mas.setAttribute('aria-current', ['equilibrio', 'supuestos', 'ayuda', 'respaldo', 'nube'].includes(v) ? 'page' : 'false');
     cerrarMas();
     if (v === 'inicio') iniciarGrafico(ctxActual);
     if (mantenerScroll) { window.scrollTo(0, y); return; }
@@ -2916,6 +3270,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       if (!confirmarDosVeces(el)) return;
       const k = document.getElementById('form-comanda').dataset.mes;
       delete estado.reales[k];
+      marcar('real:' + k);
       guardar(capital(nombreMes(k)) + ' borrado');
       cerrarComanda();
       pintar(true);
@@ -2923,14 +3278,18 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     }
     if (acc === 'restaurar') {
       if (!confirmarDosVeces(el)) return;
+      const idsInv = new Set(estado.inversiones.map(i => i.id).concat(INVERSIONES_BASE.map(i => i.id)));
       estado.supuestos = clonar(SUPUESTOS_BASE);
       estado.inversiones = clonar(INVERSIONES_BASE);
+      marcar.apply(null, Object.keys(SUPUESTOS_BASE).map(k => 'sup:' + k).concat(Array.from(idsInv).map(id => 'inv:' + id)));
       guardar('Supuestos del plan restaurados');
       pintar();
       return;
     }
     if (acc === 'inv-agregar') {
-      estado.inversiones.push({ id: 'n' + Date.now().toString(36), accion: '', concepto: 'Nueva inversión', desde: claveDeFecha(hoy()) < '2027-01' ? '2027-01' : (claveDeFecha(hoy()) > '2029-12' ? '2029-12' : claveDeFecha(hoy())), monto: 0 });
+      const nuevaId = 'n' + Date.now().toString(36);
+      estado.inversiones.push({ id: nuevaId, accion: '', concepto: 'Nueva inversión', desde: claveDeFecha(hoy()) < '2027-01' ? '2027-01' : (claveDeFecha(hoy()) > '2029-12' ? '2029-12' : claveDeFecha(hoy())), monto: 0 });
+      marcar('inv:' + nuevaId);
       guardar('Inversión agregada');
       document.getElementById('lista-inv').innerHTML = listaInversiones();
       ctxActual = calcular();
@@ -2939,6 +3298,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     if (acc === 'inv-borrar') {
       if (!confirmarDosVeces(el)) return;
       estado.inversiones = estado.inversiones.filter(i => i.id !== el.dataset.id);
+      marcar('inv:' + el.dataset.id);
       guardar('Inversión quitada');
       document.getElementById('lista-inv').innerHTML = listaInversiones();
       ctxActual = calcular();
@@ -2946,24 +3306,59 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
       if (res) res.outerHTML = resumenSupuestos(ctxActual);
       return;
     }
+    if (acc === 'nube-conectar') {
+      const url = (document.getElementById('nube-url') || {}).value || '';
+      if (!urlValida(url)) { avisar('Esa dirección no es la URL de la aplicación web: debe empezar con https://script.google.com y terminar en /exec'); return; }
+      conectarNube(url);
+      pintar();
+      return;
+    }
+    if (acc === 'nube-pegar') {
+      const d = leerDatosConexion((document.getElementById('nube-pegar') || {}).value);
+      if (!d) { avisar('No se reconocen los datos. Copie otra vez todo el mensaje que empieza con LEVYS-NUBE.'); return; }
+      conectarNube(d.url, d.clave);
+      pintar();
+      return;
+    }
+    if (acc === 'nube-copiar') { copiarTexto(datosConexion()).then(ok => avisar(ok ? 'Datos de conexión copiados' : 'No se pudo copiar; mantenga el dedo sobre el texto para copiarlo')); return; }
+    if (acc === 'nube-copiar-codigo') { copiarTexto(CODIGO_NUBE).then(ok => avisar(ok ? 'Código copiado' : 'No se pudo copiar; ábralo en "Ver el código"')); return; }
+    if (acc === 'nube-sincronizar') { sincronizar(); return; }
+    if (acc === 'nube-desconectar') {
+      if (!confirmarDosVeces(el)) return;
+      estado.nube = null;
+      estadoNubeTxt = '';
+      guardar('Este teléfono se desconectó de la nube');
+      pintar();
+      return;
+    }
     if (acc === 'descargar-json') {
-      descargar('levys-plan-respaldo-' + fechaArchivo() + '.json', new Blob([JSON.stringify(estado, null, 2)], { type: 'application/json' }));
+      descargar('levys-plan-respaldo-' + fechaArchivo() + '.json', new Blob([JSON.stringify(Object.assign({}, estado, { nube: null }), null, 2)], { type: 'application/json' }));
       avisar('Copia descargada');
       return;
     }
     if (acc === 'descargar-xlsx') { descargarExcel(ctxActual); avisar('Excel descargado'); return; }
     if (acc === 'confirmar-copia') {
       if (!copiaPendiente) return;
+      const nubeActual = estado.nube;
       estado = copiaPendiente;
+      estado.nube = nubeActual;
       copiaPendiente = null;
+      if (nubeActual) {
+        const claves = Object.keys(estado.reales).map(k => 'real:' + k)
+          .concat(Object.keys(estado.tareas).map(k => 'tarea:' + k))
+          .concat(Object.keys(SUPUESTOS_BASE).map(k => 'sup:' + k))
+          .concat(estado.inversiones.map(i => 'inv:' + i.id));
+        marcar.apply(null, claves);
+      }
       guardar('Copia cargada');
       pintar();
       return;
     }
     if (acc === 'borrar-todo') {
       if (!confirmarDosVeces(el)) return;
+      const conNube = !!estado.nube;
       estado = porDefecto();
-      guardar('Todo borrado');
+      guardar(conNube ? 'Se borró este teléfono y se desconectó de la nube; la nube no cambió' : 'Todo borrado');
       pintar();
       return;
     }
@@ -2973,6 +3368,7 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
     const el = ev.target;
     if (el.matches('[data-tarea]')) {
       if (el.checked) estado.tareas[el.dataset.tarea] = true; else delete estado.tareas[el.dataset.tarea];
+      marcar('tarea:' + el.dataset.tarea);
       const li = el.closest('.tarea');
       if (li) li.classList.toggle('hecha', el.checked);
       document.querySelectorAll('[data-tarea="' + el.dataset.tarea + '"]').forEach(o => { if (o !== el) { o.checked = el.checked; const l2 = o.closest('.tarea'); if (l2) l2.classList.toggle('hecha', el.checked); } });
@@ -3033,6 +3429,11 @@ if (typeof module !== 'undefined' && module.exports && !module.exports.crearXlsx
   /* ---------- Arranque ---------- */
   pintarGuardado();
   pintar();
+  if (estado.nube) sincronizar();
+  setInterval(() => { if (document.visibilityState === 'visible') programarSync(0); }, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') programarSync(300); });
+  window.addEventListener('online', () => programarSync(300));
+  window.addEventListener('offline', () => { if (estado.nube) ponerEstadoNube('Nube: sin internet; se envía al volver la conexión'); });
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
   }
